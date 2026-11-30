@@ -1,3 +1,4 @@
+import { everydayModes } from "@/lib/launch";
 import type { Metadata, Viewport } from "next";
 import { fjalla, inter } from "./fonts";
 import SiteHeader from "@/components/site-header";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s | Al Panino's",
   },
   description:
-    "Toasted paninos, wraps, loaded fries and catering in St. Thomas and London, Ontario. Order ahead for pickup or delivery and earn PaninoPoints on every order.",
+    `Toasted paninos, wraps, loaded fries and catering in St. Thomas and London, Ontario. Order ahead for ${everydayModes} and earn PaninoPoints on every order.`,
   openGraph: {
     type: "website",
     siteName: "Al Panino's",

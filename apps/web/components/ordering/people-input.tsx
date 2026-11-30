@@ -12,12 +12,15 @@ export default function PeopleInput({
   id,
   label = "People",
   stacked = false,
+  labelClassName,
 }: {
   value: number;
   onChange: (n: number) => void;
   id?: string;
   label?: string;
   stacked?: boolean;
+  // In place of the usual label style (the catering form's).
+  labelClassName?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const max = maxQuantity({ perPerson: true });
@@ -25,7 +28,7 @@ export default function PeopleInput({
   const box = stacked ? "size-12" : "size-10";
   return (
     <div className={stacked ? "" : "flex items-center gap-2"}>
-      <label htmlFor={id ?? "people"} className={`text-xs uppercase tracking-wide text-stone-500 ${stacked ? "block font-bold" : "font-extrabold"}`}>
+      <label htmlFor={id ?? "people"} className={labelClassName ?? `text-xs uppercase tracking-wide text-stone-500 ${stacked ? "block font-bold" : "font-extrabold"}`}>
         {label}
       </label>
       <div className={`inline-flex items-center rounded-lg bg-white ring-1 ring-stone-300 ${stacked ? "mt-1.5" : ""}`}>

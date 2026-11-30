@@ -1,6 +1,7 @@
 import "server-only";
 import { publicSupabase } from "./supabase";
 import type { WeekHours } from "./hours";
+import { takesOnlineOrders } from "./launch";
 
 // What the website reads from the app's database -- the same tables and
 // rules, so the website and the app always show the same menu.
@@ -52,6 +53,12 @@ export async function getStores(): Promise<Store[]> {
     .order("name");
   if (error) throw error;
   return (data ?? []) as Store[];
+}
+
+// The stores taking online orders right now (lib/launch.ts): the ones the
+// menu, checkout, catering and deals offer.
+export async function getOrderingStores(): Promise<Store[]> {
+  return (await getStores()).filter(takesOnlineOrders);
 }
 
 // The store a page shows when none is picked: the one asked for, if it

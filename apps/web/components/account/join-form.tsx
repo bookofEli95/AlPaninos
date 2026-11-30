@@ -1,5 +1,6 @@
 "use client";
 
+import { LAUNCH } from "@/lib/launch";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -205,7 +206,10 @@ export default function JoinForm({ next }: { next: string }) {
                   ["Email", notifyEmail, setNotifyEmail],
                   ["Text", notifySms, setNotifySms],
                 ] as const
-              ).map(([label, on, set]) => (
+              )
+                // Text only once texting is set up (lib/launch.ts).
+                .filter(([label]) => label !== "Text" || LAUNCH.textUpdates)
+                .map(([label, on, set]) => (
                 <label key={label} className={`flex flex-1 cursor-pointer items-center gap-2.5 rounded-lg bg-white px-3.5 py-3 ring-1 ${on ? "ring-2 ring-brand" : "ring-stone-300"}`}>
                   <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="sr-only" />
                   <span className={`flex size-5 items-center justify-center rounded-md border ${on ? "border-brand bg-brand" : "border-stone-300"}`} aria-hidden>

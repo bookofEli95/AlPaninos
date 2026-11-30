@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Checkout from "@/components/checkout/checkout";
-import { getStores } from "@/lib/menu";
+import { getOrderingStores } from "@/lib/menu";
 
 // Store hours and tax rates stay current without a rebuild.
 export const revalidate = 300;
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CheckoutPage() {
-  const stores = await getStores();
+  const stores = await getOrderingStores();
   return (
     <div className="bg-cream">
       <Checkout stores={stores} />

@@ -6,20 +6,22 @@ import StoreStatus from "@/components/store-status";
 import StoreSelect from "@/components/store-select";
 import StoreSync from "@/components/ordering/store-sync";
 import DeliveryAddressBar from "@/components/ordering/delivery-address-bar";
-import { everydayMenu, getMenu, getStores, pickStore } from "@/lib/menu";
+import { everydayMenu, getMenu, getOrderingStores, pickStore } from "@/lib/menu";
+import { LAUNCH, everydayModes } from "@/lib/launch";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/menu" },
   title: "Menu",
-  description: "Toasted paninos, wraps, sides and drinks from Al Panino's. Order ahead for pickup or delivery.",
+  description: `Toasted paninos, wraps, sides and drinks from Al Panino's. Order ahead for ${everydayModes}.`,
 };
 
 // The full menu for one store (?store=<id>, otherwise the first), straight
 // from the app's database; ?mode=delivery when they chose delivery.
 export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
   const { store: storeParam, mode: modeParam, address: addressParam } = await searchParams;
-  const mode = modeParam === "delivery" ? "delivery" : "pickup";
-  const stores = await getStores();
+  // Delivery only while it's switched on (lib/launch.ts).
+  const mode = modeParam === "delivery" && LAUNCH.delivery ? "delivery" : "pickup";
+  const stores = await getOrderingStores();
   const store = pickStore(stores, typeof storeParam === "string" ? storeParam : null);
   const menu = store ? await getMenu(store.id) : { categories: [], items: [] };
   const sections = everydayMenu(menu);
@@ -68,13 +70,15 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
             <div className="grid gap-3 sm:grid-cols-2 lg:w-[34rem]">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">Order type</p>
-                <div className="mt-1.5 grid grid-cols-2 overflow-hidden rounded-lg ring-1 ring-white/20">
+                <div className={`mt-1.5 grid overflow-hidden rounded-lg ring-1 ring-white/20 ${LAUNCH.delivery ? "grid-cols-2" : "grid-cols-1"}`}>
                   {(
                     [
                       { key: "pickup", label: "Pickup", Icon: Store },
                       { key: "delivery", label: "Delivery", Icon: Car },
                     ] as const
-                  ).map(({ key, label, Icon }) => {
+                  )
+                    .filter(({ key }) => key === "pickup" || LAUNCH.delivery)
+                    .map(({ key, label, Icon }) => {
                     const on = mode === key;
                     return (
                       <Link

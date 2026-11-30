@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarClock, ChefHat, ClipboardList, HandPlatter, Leaf, MessageCircleQuestion, Phone, PhoneCall, Receipt, ShieldAlert, Truck, UtensilsCrossed } from "lucide-react";
 import CateringOrder, { PackageCards } from "@/components/catering/catering-order";
 import JumpLink from "@/components/jump-link";
-import { getStores, pickStore } from "@/lib/menu";
+import { getOrderingStores, pickStore } from "@/lib/menu";
 import { getCateringPackages, getSandwichDescriptions, type CateringPackage } from "@/lib/catering-menu";
 import { CATERING_MAX_DELIVERY_KM } from "@/lib/ordering/catering";
 import { money, tidyDescription } from "@/lib/format";
@@ -50,7 +50,7 @@ function menuGroups(packages: CateringPackage[]) {
 
 export default async function CateringPage({ searchParams }: PageProps<"/catering">) {
   const { store: storeParam } = await searchParams;
-  const stores = await getStores();
+  const stores = await getOrderingStores();
   const store = pickStore(stores, typeof storeParam === "string" ? storeParam : null);
   const packages = await getCateringPackages(stores.map((s) => s.id));
   const here = packages.filter((p) => p.location_id === store?.id);

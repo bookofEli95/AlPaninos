@@ -1,5 +1,6 @@
 "use client";
 
+import { LAUNCH } from "./launch";
 import { useSyncExternalStore } from "react";
 import { evaluatePromo, type AppliedPromo } from "./ordering/promo";
 
@@ -52,8 +53,10 @@ export const maxQuantity = (line: { perPerson?: boolean }) => (line.perPerson ? 
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-// One order kept in this browser under `key`, with its actions.
-function createCartStore(key: string) {
+// One order kept in this browser under `key`, with its actions. Without
+// `delivery` it's always a pickup order (an older saved delivery one too).
+function createCartStore(key: string, { delivery = true }: { delivery?: boolean } = {}) {
+  const allowed = (s: CartState): CartState => (!delivery && s.mode === "delivery" ? { ...s, mode: "pickup" } : s);
   let state: CartState = EMPTY;
   let loaded = false;
   const listeners = new Set<() => void>();
@@ -63,7 +66,7 @@ function createCartStore(key: string) {
     loaded = true;
     try {
       const saved = window.localStorage.getItem(key);
-      if (saved) state = { ...EMPTY, ...JSON.parse(saved) };
+      if (saved) state = allowed({ ...EMPTY, ...JSON.parse(saved) });
     } catch {
       // Private browsing or blocked storage: the order just isn't remembered.
     }
@@ -71,7 +74,7 @@ function createCartStore(key: string) {
     window.addEventListener("storage", (e) => {
       if (e.key !== key) return;
       try {
-        state = e.newValue ? { ...EMPTY, ...JSON.parse(e.newValue) } : EMPTY;
+        state = e.newValue ? allowed({ ...EMPTY, ...JSON.parse(e.newValue) }) : EMPTY;
       } catch {
         state = EMPTY;
       }
@@ -121,7 +124,7 @@ function createCartStore(key: string) {
       set({ storeId, storeName, lines: current.storeId ? [] : current.lines });
     },
     setMode(mode: "pickup" | "delivery") {
-      set({ mode });
+      set({ mode: delivery ? mode : "pickup" });
     },
     setAddress(address: string, checked = false) {
       set({ address, addressChecked: checked });
@@ -185,7 +188,9 @@ function createCartStore(key: string) {
 export type CartStore = ReturnType<typeof createCartStore>;
 
 // The everyday order: the menu, the cart drawer and checkout.
-export const mainCart = createCartStore("alpaninos-cart-v1");
+// Everyday orders: delivery only while it's switched on (lib/launch.ts).
+// Catering always offers it.
+export const mainCart = createCartStore("alpaninos-cart-v1", { delivery: LAUNCH.delivery });
 export const cart = mainCart.cart;
 export const getCart = mainCart.get;
 export function useCart(): CartState {

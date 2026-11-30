@@ -4,6 +4,7 @@ import { Clock, MapPin, Navigation, Phone } from "lucide-react";
 import PageBanner from "@/components/page-banner";
 import StoreStatus from "@/components/store-status";
 import { getStores } from "@/lib/menu";
+import { LAUNCH, everydayModes, takesOnlineOrders } from "@/lib/launch";
 import { weekSummary } from "@/lib/hours";
 import { restaurantJsonLd } from "@/lib/seo";
 
@@ -12,7 +13,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   alternates: { canonical: "/locations" },
   title: "Locations & Hours",
-  description: "Al Panino's in St. Thomas and London, Ontario: addresses, phone numbers, opening hours and directions. Order ahead for pickup or delivery.",
+  description: `Al Panino's in St. Thomas and London, Ontario: addresses, phone numbers, opening hours and directions. Order ahead for ${everydayModes}.`,
 };
 
 // Every store: where it is, when it's open (live), how to call, directions,
@@ -22,7 +23,7 @@ export default async function LocationsPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(stores)) }} />
-      <PageBanner crumb="Locations" eyebrow="Find us" title="Locations & Hours" intro="Pressed fresh in St. Thomas and London, Ontario. Order ahead for pickup or delivery, or drop in." />
+      <PageBanner crumb="Locations" eyebrow="Find us" title="Locations & Hours" intro={`Pressed fresh in St. Thomas and London, Ontario. Order ahead for ${everydayModes}, or drop in.`} />
       <div className="bg-cream">
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-2">
           {stores.map((s) => {
@@ -52,13 +53,21 @@ export default async function LocationsPage() {
                         {s.phone}
                       </a>
                     )}
-                    <div className="mt-6 flex flex-wrap gap-2.5">
-                      <Link href={`/menu?store=${s.id}&mode=pickup`} className="rounded-lg bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark">
-                        Order Pickup
-                      </Link>
-                      <Link href={`/menu?store=${s.id}&mode=delivery`} className="rounded-lg bg-ink px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-black">
-                        Order Delivery
-                      </Link>
+                    <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                      {takesOnlineOrders(s) ? (
+                        <>
+                          <Link href={`/menu?store=${s.id}&mode=pickup`} className="rounded-lg bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark">
+                            Order Pickup
+                          </Link>
+                          {LAUNCH.delivery && (
+                            <Link href={`/menu?store=${s.id}&mode=delivery`} className="rounded-lg bg-ink px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-black">
+                              Order Delivery
+                            </Link>
+                          )}
+                        </>
+                      ) : (
+                        <span className="rounded-lg bg-cream-deep px-4 py-3 text-[13px] font-extrabold uppercase tracking-wide text-stone-600">Online ordering coming soon</span>
+                      )}
                       <a
                         href={`https://www.google.com/maps/dir/?api=1&destination=${query}`}
                         target="_blank"

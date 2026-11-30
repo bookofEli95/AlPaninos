@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Car, Store } from "lucide-react";
 import { cart, useCart } from "@/lib/cart";
+import { LAUNCH } from "@/lib/launch";
 import { addressLookupOn } from "@/lib/places";
 import AddressInput from "@/components/ordering/address-input";
 
@@ -49,13 +50,16 @@ export default function OrderStart({ stores }: { stores: StoreOption[] }) {
 
   return (
     <form onSubmit={start} className="rounded-xl bg-white text-ink shadow-2xl shadow-black/30">
-      <div className="grid grid-cols-2 overflow-hidden rounded-t-xl" role="tablist" aria-label="How do you want it?">
+      <div className={`grid overflow-hidden rounded-t-xl ${LAUNCH.delivery ? "grid-cols-2" : "grid-cols-1"}`} role="tablist" aria-label="How do you want it?">
         {(
           [
             { key: "pickup", label: "Pickup", Icon: Store },
             { key: "delivery", label: "Delivery", Icon: Car },
           ] as const
-        ).map(({ key, label, Icon }) => {
+        )
+          // Pickup only while delivery is switched off (lib/launch.ts).
+          .filter(({ key }) => key === "pickup" || LAUNCH.delivery)
+          .map(({ key, label, Icon }) => {
           const on = mode === key;
           return (
             <button

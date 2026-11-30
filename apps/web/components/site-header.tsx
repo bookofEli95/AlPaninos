@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { everydayModes, orderingArea } from "@/lib/launch";
 import MobileNav from "./mobile-nav";
 import BrandMark from "./brand-mark";
 import { HeaderAccount, HeaderCart, HeaderOrderNow, HeaderStore } from "./header-ordering";
@@ -20,7 +21,9 @@ export default function SiteHeader() {
     <>
       <div className="hidden bg-ink text-[13px] text-stone-300 md:block">
         <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-6">
-          <p>Order ahead for pickup or delivery in St. Thomas &amp; London, Ontario</p>
+          <p>
+            Order ahead for {everydayModes} in {orderingArea}, Ontario
+          </p>
           <nav aria-label="Account" className="flex items-center gap-5">
             <Link href="/locations" className="hover:text-white">
               Find a Store

@@ -9,6 +9,7 @@ import type { PromoRow } from "@/lib/ordering/promo";
 import OrderStart from "@/components/order-start";
 import StoreStatus from "@/components/store-status";
 import { everydayMenu, getMenu, getPopular, getStores, pickStore } from "@/lib/menu";
+import { takesOnlineOrders } from "@/lib/launch";
 import { restaurantJsonLd } from "@/lib/seo";
 import { dealCategory, dealTerms, dealValue, getDeals, type Deal } from "@/lib/deals";
 import { weekSummary } from "@/lib/hours";
@@ -23,7 +24,9 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const stores = await getStores();
-  const store = pickStore(stores);
+  // Only the stores taking online orders right now (lib/launch.ts).
+  const ordering = stores.filter(takesOnlineOrders);
+  const store = pickStore(ordering);
   const [menu, popular, deals] = store
     ? await Promise.all([getMenu(store.id), getPopular(store.id, 8), getDeals(store.id)])
     : [{ categories: [], items: [] }, { items: [], isReal: false }, [] as Deal[]];
@@ -65,7 +68,7 @@ export default async function HomePage() {
                 Toasted paninos, wraps and loaded fries, made to order in St. Thomas and London.
               </p>
               <div className="mt-8 max-w-md">
-                <OrderStart stores={stores.map((s) => ({ id: s.id, name: s.name, address: s.address }))} />
+                <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address }))} />
               </div>
               <Link href="/catering" className="group mt-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-stone-300 hover:text-white">
                 Feeding a crowd? <span className="font-bold text-white underline decoration-gold decoration-2 underline-offset-4">Order catering</span>
@@ -269,13 +272,17 @@ export default async function HomePage() {
                     <div className="mt-3">
                       <StoreStatus hours={s.hours} />
                     </div>
-                    <div className="mt-5 flex flex-wrap gap-2.5">
-                      <Link
-                        href={`/menu?store=${s.id}`}
-                        className="rounded-lg bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-brand-dark"
-                      >
-                        Order Here
-                      </Link>
+                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                      {takesOnlineOrders(s) ? (
+                        <Link
+                          href={`/menu?store=${s.id}`}
+                          className="rounded-lg bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-brand-dark"
+                        >
+                          Order Here
+                        </Link>
+                      ) : (
+                        <span className="rounded-lg bg-cream-deep px-4 py-3 text-[13px] font-extrabold uppercase tracking-wide text-stone-600">Online ordering coming soon</span>
+                      )}
                       {!!s.address && (
                         <a
                           href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Al Paninos ${s.address}`)}`}

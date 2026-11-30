@@ -1,5 +1,6 @@
 "use client";
 
+import { LAUNCH } from "@/lib/launch";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -315,7 +316,10 @@ export default function AccountPage() {
                       ["Email", notifyEmail, setNotifyEmail],
                       ["Text message", notifySms, setNotifySms],
                     ] as const
-                  ).map(([name, on, set]) => (
+                  )
+                    // Text only once texting is set up (lib/launch.ts).
+                    .filter(([name]) => name !== "Text message" || LAUNCH.textUpdates)
+                    .map(([name, on, set]) => (
                     <label key={name} className="flex cursor-pointer items-center gap-2.5">
                       <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="size-4 accent-[#a61c14]" />
                       <span className="text-[15px] text-ink">{name}</span>

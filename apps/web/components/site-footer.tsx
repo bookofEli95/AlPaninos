@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LAUNCH } from "@/lib/launch";
 import { Smartphone } from "lucide-react";
 import BrandMark from "./brand-mark";
 
@@ -9,7 +10,7 @@ const COLUMNS = [
       { href: "/menu", label: "Full Menu" },
       { href: "/deals", label: "Deals & Offers" },
       { href: "/catering", label: "Catering" },
-      { href: "/locations", label: "Pickup & Delivery" },
+      { href: "/locations", label: LAUNCH.delivery ? "Pickup & Delivery" : "Pickup" },
     ],
   },
   {

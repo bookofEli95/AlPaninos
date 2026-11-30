@@ -20,8 +20,10 @@ import type { Store } from "@/lib/menu";
 import { storeStatus } from "@/lib/hours";
 import { money } from "@/lib/format";
 import { addressLookupOn } from "@/lib/places";
+import { LAUNCH } from "@/lib/launch";
 import { payOrder, paymentProvider, tipAmount, useOnlinePayments, type PayMethod, type TipChoice } from "@/lib/payments";
 import PaymentBlock, { type CardBoxHandle } from "./payment-block";
+import { DownloadPackage, EventDateTime, Field, PaySelect, fieldBox, fieldLabel } from "./catering-fields";
 import AddressInput from "@/components/ordering/address-input";
 
 type Profile = { first_name: string | null; last_name: string | null; phone: string | null; notify_email: boolean | null; notify_sms: boolean | null; panino_points: number | null };
@@ -40,16 +42,6 @@ function Section({ n, title, children, id }: { n: number; title: string; childre
       </h2>
       <div className="mt-5">{children}</div>
     </section>
-  );
-}
-
-// One part of the catering order form.
-function FormPart({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
-  return (
-    <div id={id} className="scroll-mt-28 px-5 py-6 sm:px-8 sm:py-7">
-      <h3 className="font-display text-xl font-extrabold text-ink">{title}</h3>
-      <div className="mt-4">{children}</div>
-    </div>
   );
 }
 
@@ -98,6 +90,9 @@ export default function Checkout({
   const [loadedProfile, setLoadedProfile] = useState<{ userId: string; profile: Profile } | null>(null);
   const profile = user && !user.is_anonymous && loadedProfile?.userId === user.id ? loadedProfile.profile : null;
   const [firstName, setFirstName] = useState("");
+  // The catering form's single Name box, as typed (split into first and
+  // last name for the order).
+  const [fullName, setFullName] = useState<string | null>(null);
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [country, setCountry] = useState<Country>(DEFAULT_COUNTRY);
@@ -206,7 +201,7 @@ export default function Checkout({
   const provider = paymentProvider();
   const onlineOn = useOnlinePayments(c.storeId);
   const otherWay: PayMethod = isCatering ? "invoice" : "in_store";
-  const payMethods: PayMethod[] = onlineOn ? ["online", otherWay] : [otherWay];
+  const payMethods: PayMethod[] = onlineOn ? ["online", otherWay] : isCatering ? ["in_store", "invoice"] : [otherWay];
   const [pickedMethod, setPickedMethod] = useState<PayMethod | null>(null);
   const payMethod = pickedMethod && payMethods.includes(pickedMethod) ? pickedMethod : payMethods[0];
   const [pickedTip, setPickedTip] = useState<TipChoice | null>(null);
@@ -309,11 +304,11 @@ export default function Checkout({
         if (!slot && !canOrderAsap(hours, c.mode, totals.itemCount, rush)) return fail("It's too late for as soon as possible. Choose a time when the store is open.", "when");
       }
       if (guestForm || needsDetails) {
-        if (!firstName.trim() || !lastName.trim() || !phone.trim()) return fail("Enter your name and phone number.", "details");
+        if (!firstName.trim() || (!cateringForm && !lastName.trim()) || !phone.trim()) return fail("Enter your name and phone number.", "details");
         if (!isValidPhoneForCountry(phone, country)) return fail(`Enter a valid phone number for ${country.name}.`, "details");
       }
       if (guestForm && !emailVerified) return fail("Verify your email with the code we send you, so we can send your receipt and updates.", "details");
-      if (!notifyEmail && !notifySms) return fail("Choose at least one way to get order updates.", "updates");
+      if (!notifyEmail && !(LAUNCH.textUpdates && notifySms)) return fail("Choose at least one way to get order updates.", "updates");
       if (usingCard && tipNow > totals.total) return fail("Please check the tip amount.", "payment");
 
       setPlacing(true);
@@ -323,7 +318,7 @@ export default function Checkout({
         if (userError || !userData.user) throw userError ?? new Error("Please verify your email or sign in to place the order.");
         const me = userData.user;
         const fullPhone = `+${country.dialCode}${phone.replace(/[^0-9]/g, "")}`;
-        let customerName = `${firstName.trim()} ${lastName.trim()}`;
+        let customerName = `${firstName.trim()} ${lastName.trim()}`.trim();
         let customerPhone = fullPhone;
         if (!guestForm) {
           if (needsDetails) {
@@ -370,7 +365,7 @@ export default function Checkout({
             customer_phone: customerPhone,
             customer_email: guestForm ? email.trim() : me.email,
             notify_email: notifyEmail,
-            notify_sms: notifySms,
+            notify_sms: LAUNCH.textUpdates && notifySms,
             // Only a code that's taking money off is sent (and so spent).
             promo_code: c.promo && totals.discount > 0 ? c.promo.code : null,
             catering_company: company.trim() || null,
@@ -378,7 +373,7 @@ export default function Checkout({
             invoice_email: invoiceEmail.trim() || null,
             catering_notes:
               [
-                dietary.trim() && `Dietary: ${dietary.trim()}`,
+                dietary.trim() && `${cateringForm ? "Dietary and notes" : "Dietary"}: ${dietary.trim()}`,
                 c.mode === "delivery" && suite.trim() && `Floor/Suite: ${suite.trim()}`,
                 c.mode === "delivery" && dropoff.trim() && `Drop-off: ${dropoff.trim()}`,
                 extraNotes.trim() && `Notes: ${extraNotes.trim()}`,
@@ -470,7 +465,10 @@ export default function Checkout({
 
   const howWhere = (
     <>
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl ring-1 ring-stone-300">
+      {/* Pickup or delivery -- everyday orders are pickup only while
+          delivery is switched off (lib/launch.ts); catering always asks. */}
+      {(isCatering || LAUNCH.delivery) && (
+      <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-xl ring-1 ring-stone-300">
         {(
           [
             { key: "pickup", label: "Pickup", Icon: StoreIcon },
@@ -491,8 +489,9 @@ export default function Checkout({
           </button>
         ))}
       </div>
+      )}
 
-      <label className="mt-5 block">
+      <label className="block">
         <span className={labelClass}>{c.mode === "delivery" ? "Delivered from" : "Pick up at"}</span>
         <select value={c.storeId ?? ""} onChange={(e) => chooseStore(e.target.value)} className={inputClass}>
           {stores.map((s) => (
@@ -570,6 +569,117 @@ export default function Checkout({
       )}
     </>
   );
+  // The email box with its 6-digit code (guests), and the phone boxes --
+  // shared by checkout and the catering form.
+  const emailField = (
+    <div className="rounded-xl ring-1 ring-stone-200">
+      <div className="p-4">
+        <div>
+          {/* On the catering form the label sits above the box instead. */}
+          <label htmlFor="guest-email" className={cateringForm ? "sr-only" : labelClass}>
+            {cateringForm ? "Email address" : "Email"}
+          </label>
+          <div className="mt-1.5 flex gap-2">
+            <input
+              id="guest-email"
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setCodeSent(false);
+              }}
+              readOnly={emailVerified}
+              autoComplete="email"
+              placeholder="you@example.com"
+              className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] outline-none read-only:bg-stone-50 focus:border-brand focus:ring-4 focus:ring-brand/10"
+            />
+            {emailVerified ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-50 px-3.5 text-[14px] font-bold text-emerald-700">
+                <CheckCircle2 className="size-4" aria-hidden />
+                Verified
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={sendCode}
+                disabled={emailBusy || !email.trim()}
+                className="shrink-0 rounded-lg bg-ink px-4 text-[14px] font-extrabold uppercase tracking-wide text-white hover:bg-black disabled:opacity-40"
+              >
+                {emailBusy && !codeSent ? <Loader2 className="size-4 animate-spin" aria-label="Sending" /> : codeSent ? "Resend" : "Send Code"}
+              </button>
+            )}
+          </div>
+        </div>
+        {!emailVerified && !codeSent && <p className="mt-2 text-[13px] text-stone-500">We&apos;ll email you a 6-digit code. It&apos;s how we send your receipt and order updates.</p>}
+      </div>
+      {codeSent && !emailVerified && (
+        <div className="border-t border-stone-200 bg-cream/60 p-4">
+          <p className="flex items-center gap-2 text-[14px] text-ink">
+            <MailCheck className="size-4 text-brand" aria-hidden />
+            Enter the 6-digit code we sent to <strong>{email.trim()}</strong>.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+              onKeyDown={(e) => e.key === "Enter" && code.length === 6 && verifyCode()}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="123456"
+              aria-label="Verification code"
+              className="w-40 rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-center font-mono text-xl tracking-[0.3em] outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
+            />
+            <button
+              type="button"
+              onClick={verifyCode}
+              disabled={emailBusy || code.length !== 6}
+              className="rounded-lg bg-brand px-5 text-[14px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark disabled:opacity-40"
+            >
+              {emailBusy ? <Loader2 className="size-4 animate-spin" aria-label="Checking" /> : "Verify"}
+            </button>
+          </div>
+        </div>
+      )}
+      {emailError && (
+        <p className="border-t border-stone-200 px-4 py-3 text-[14px] font-medium text-brand" role="alert">
+          {emailError}{" "}
+          {/account/.test(emailError) && (
+            <Link href={signInHref} className="font-bold underline">
+              Sign in
+            </Link>
+          )}
+        </p>
+      )}
+    </div>
+  );
+  const phoneField = (
+    <div className="mt-1.5 flex gap-2">
+      <label className="sr-only" htmlFor="country">
+        Country code
+      </label>
+      <select
+        id="country"
+        value={country.code}
+        onChange={(e) => setCountry(COUNTRIES.find((x) => x.code === e.target.value) ?? DEFAULT_COUNTRY)}
+        className="w-28 rounded-lg border border-stone-300 bg-white px-2.5 text-[15px] outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
+      >
+        {COUNTRIES.map((x) => (
+          <option key={x.code} value={x.code}>
+            {x.flag} +{x.dialCode}
+          </option>
+        ))}
+      </select>
+      <input
+        value={formatPhoneNumber(phone, country)}
+        onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, "").slice(0, country.maxLength))}
+        inputMode="tel"
+        autoComplete="tel-national"
+        placeholder={country.dialCode === "1" ? "519-555-0123" : ""}
+        aria-label="Mobile number"
+        className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
+      />
+    </div>
+  );
   const detailsBlock = (
     <>
       {!guestForm && !needsDetails && profile ? (
@@ -610,115 +720,11 @@ export default function Checkout({
             </label>
             <div className="sm:col-span-2">
               <span className={labelClass}>Mobile number</span>
-              <div className="mt-1.5 flex gap-2">
-                <label className="sr-only" htmlFor="country">
-                  Country code
-                </label>
-                <select
-                  id="country"
-                  value={country.code}
-                  onChange={(e) => setCountry(COUNTRIES.find((x) => x.code === e.target.value) ?? DEFAULT_COUNTRY)}
-                  className="w-28 rounded-lg border border-stone-300 bg-white px-2.5 text-[15px] outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
-                >
-                  {COUNTRIES.map((x) => (
-                    <option key={x.code} value={x.code}>
-                      {x.flag} +{x.dialCode}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  value={formatPhoneNumber(phone, country)}
-                  onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, "").slice(0, country.maxLength))}
-                  inputMode="tel"
-                  autoComplete="tel-national"
-                  placeholder={country.dialCode === "1" ? "519-555-0123" : ""}
-                  aria-label="Mobile number"
-                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
-                />
-              </div>
+              {phoneField}
             </div>
           </div>
 
-          {guestForm && (
-            <div className="mt-5 rounded-xl ring-1 ring-stone-200">
-              <div className="p-4">
-                <div>
-                  <label htmlFor="guest-email" className={labelClass}>
-                    Email
-                  </label>
-                  <div className="mt-1.5 flex gap-2">
-                    <input
-                      id="guest-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        setCodeSent(false);
-                      }}
-                      readOnly={emailVerified}
-                      autoComplete="email"
-                      placeholder="you@example.com"
-                      className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] outline-none read-only:bg-stone-50 focus:border-brand focus:ring-4 focus:ring-brand/10"
-                    />
-                    {emailVerified ? (
-                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-50 px-3.5 text-[14px] font-bold text-emerald-700">
-                        <CheckCircle2 className="size-4" aria-hidden />
-                        Verified
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={sendCode}
-                        disabled={emailBusy || !email.trim()}
-                        className="shrink-0 rounded-lg bg-ink px-4 text-[14px] font-extrabold uppercase tracking-wide text-white hover:bg-black disabled:opacity-40"
-                      >
-                        {emailBusy && !codeSent ? <Loader2 className="size-4 animate-spin" aria-label="Sending" /> : codeSent ? "Resend" : "Send Code"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {!emailVerified && !codeSent && <p className="mt-2 text-[13px] text-stone-500">We&apos;ll email you a 6-digit code. It&apos;s how we send your receipt and order updates.</p>}
-              </div>
-              {codeSent && !emailVerified && (
-                <div className="border-t border-stone-200 bg-cream/60 p-4">
-                  <p className="flex items-center gap-2 text-[14px] text-ink">
-                    <MailCheck className="size-4 text-brand" aria-hidden />
-                    Enter the 6-digit code we sent to <strong>{email.trim()}</strong>.
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <input
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
-                      onKeyDown={(e) => e.key === "Enter" && code.length === 6 && verifyCode()}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      placeholder="123456"
-                      aria-label="Verification code"
-                      className="w-40 rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-center font-mono text-xl tracking-[0.3em] outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
-                    />
-                    <button
-                      type="button"
-                      onClick={verifyCode}
-                      disabled={emailBusy || code.length !== 6}
-                      className="rounded-lg bg-brand px-5 text-[14px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark disabled:opacity-40"
-                    >
-                      {emailBusy ? <Loader2 className="size-4 animate-spin" aria-label="Checking" /> : "Verify"}
-                    </button>
-                  </div>
-                </div>
-              )}
-              {emailError && (
-                <p className="border-t border-stone-200 px-4 py-3 text-[14px] font-medium text-brand" role="alert">
-                  {emailError}{" "}
-                  {/account/.test(emailError) && (
-                    <Link href={signInHref} className="font-bold underline">
-                      Sign in
-                    </Link>
-                  )}
-                </p>
-              )}
-            </div>
-          )}
+          {guestForm && <div className="mt-5">{emailField}</div>}
         </>
       )}
     </>
@@ -779,13 +785,16 @@ export default function Checkout({
   );
   const updatesBlock = (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={`grid gap-3 ${LAUNCH.textUpdates ? "sm:grid-cols-2" : ""}`}>
         {(
           [
             { on: notifyEmail, set: setNotifyEmail, title: "Email", note: "Receipt and status updates" },
             { on: notifySms, set: setNotifySms, title: "Text message", note: "When it's ready or on the way" },
           ] as const
-        ).map((o) => (
+        )
+          // Text only once texting is set up (lib/launch.ts).
+          .filter((o) => o.title !== "Text message" || LAUNCH.textUpdates)
+          .map((o) => (
           <label key={o.title} className={`flex cursor-pointer items-start gap-3 rounded-xl p-4 ring-1 transition ${o.on ? "ring-2 ring-brand" : "ring-stone-200 hover:ring-stone-400"}`}>
             <input type="checkbox" checked={o.on} onChange={(e) => o.set(e.target.checked)} className="sr-only" />
             <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border ${o.on ? "border-brand bg-brand" : "border-stone-300"}`} aria-hidden>
@@ -948,9 +957,18 @@ export default function Checkout({
     </SummaryBox>
   );
 
-  // The catering page: one order form, top to bottom, like a printed one --
-  // then the order with its total and Order Now.
+  // The catering page: one form, a box per line like the store's own paper
+  // form -- name, email, phone, pickup or delivery, the address, how many
+  // people, the package (its choices under it), the date and time, dietary
+  // notes and how it's paid -- then the total and Order Now.
   if (cateringForm) {
+    const nameValue = fullName ?? `${firstName} ${lastName}`.trim();
+    const setName = (value: string) => {
+      setFullName(value);
+      const [first = "", ...rest] = value.trim().split(/\s+/);
+      setFirstName(first);
+      setLastName(rest.join(" "));
+    };
     return (
       <div className="mx-auto max-w-3xl">
         <div className="overflow-hidden rounded-2xl bg-white shadow-xl shadow-black/[0.04] ring-1 ring-stone-200">
@@ -961,28 +979,155 @@ export default function Checkout({
             </div>
             <ApBadge className="hidden size-[52px] shrink-0 -rotate-6 sm:block" />
           </div>
-          <div className="divide-y divide-stone-200">
-            {lead && (
-              <FormPart title={lead.title} id={lead.id}>
-                {lead.node}
-              </FormPart>
+          {LAUNCH.cateringPackage && <DownloadPackage href={LAUNCH.cateringPackage} />}
+
+          <div className="space-y-6 px-5 py-7 sm:px-8 sm:py-9">
+            {/* Who it's for */}
+            {!guestForm && !needsDetails && profile ? (
+              <div id="details" className="scroll-mt-28">
+                <p className={fieldLabel}>Your details</p>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-cream p-4">
+                  <p className="text-[15px] text-ink">
+                    <strong>
+                      {profile.first_name} {profile.last_name}
+                    </strong>
+                    <span className="block text-[14px] text-stone-600">
+                      {user?.email} · {profile.phone}
+                    </span>
+                  </p>
+                  <Link href="/account" className="text-[14px] font-bold text-brand hover:underline">
+                    Edit in your account
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                <Field label="Name" htmlFor="cater-name" id="details">
+                  <input id="cater-name" value={nameValue} onChange={(e) => setName(e.target.value)} autoComplete="name" className={fieldBox} />
+                </Field>
+                {guestForm && (
+                  <div>
+                    <p className={fieldLabel} aria-hidden>
+                      Email address
+                    </p>
+                    <div className="mt-1.5">{emailField}</div>
+                  </div>
+                )}
+                <div>
+                  <p className={fieldLabel}>Phone number</p>
+                  {phoneField}
+                </div>
+              </>
             )}
-            <FormPart title="Pick-up or delivery?">{howWhere}</FormPart>
-            <FormPart title="Date and time" id="when">
-              {whenBlock}
-            </FormPart>
-            <FormPart title="Dietary needs and notes" id="catering-details">
-              {cateringBlock}
-            </FormPart>
-            <FormPart title="Your details" id="details">
-              {detailsBlock}
-            </FormPart>
-            <FormPart title="Order updates" id="updates">
-              {updatesBlock}
-            </FormPart>
-            <FormPart title="Payment" id="payment">
-              {paymentBlock}
-            </FormPart>
+
+            {/* Pickup or delivery, and where */}
+            <Field label="Pick-up or delivery?" htmlFor="cater-mode" note={c.mode === "delivery" ? `Free delivery within ${CATERING_MAX_DELIVERY_KM} km of the store.` : undefined}>
+              <select id="cater-mode" value={c.mode} onChange={(e) => cart.setMode(e.target.value as "pickup" | "delivery")} className={fieldBox}>
+                <option value="pickup">Pick-up</option>
+                <option value="delivery">Delivery</option>
+              </select>
+            </Field>
+            {stores.length > 1 ? (
+              <Field label={c.mode === "delivery" ? "Delivered from" : "Pick up at"} htmlFor="cater-store">
+                <select id="cater-store" value={c.storeId ?? ""} onChange={(e) => chooseStore(e.target.value)} className={fieldBox}>
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {s.address ? ` · ${s.address}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              c.mode === "pickup" && (
+                <p className="-mt-3 flex items-center gap-1.5 text-[13px] text-stone-500">
+                  <MapPin className="size-3.5" aria-hidden />
+                  Pick up at {store.name}
+                  {store.address ? `, ${store.address}` : ""}
+                </p>
+              )
+            )}
+            {c.mode === "delivery" && (
+              <>
+                <div id="address" className="scroll-mt-28">
+                  <label htmlFor="delivery-address" className={fieldLabel}>
+                    Delivery address
+                  </label>
+                  <div className="mt-1.5">
+                    <AddressInput
+                      id="delivery-address"
+                      value={c.address}
+                      checked={!!c.addressChecked}
+                      onType={(text) => cart.setAddress(text)}
+                      onPick={(address) => cart.setAddress(address, true)}
+                      className={fieldBox.replace("mt-1.5 ", "")}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-6 sm:grid-cols-[12rem_1fr]">
+                  <Field label="Floor / suite" htmlFor="cater-suite">
+                    <input id="cater-suite" value={suite} onChange={(e) => setSuite(e.target.value)} placeholder="Optional" className={fieldBox} />
+                  </Field>
+                  <Field label="Drop-off instructions" htmlFor="cater-dropoff" id="dropoff">
+                    <input id="cater-dropoff" value={dropoff} onChange={(e) => setDropoff(e.target.value)} placeholder="Front reception, 3rd floor" className={fieldBox} />
+                  </Field>
+                </div>
+              </>
+            )}
+
+            {/* How many, and the package */}
+            {lead && (
+              <div id={lead.id} className="scroll-mt-28">
+                {lead.node}
+              </div>
+            )}
+
+            {/* When */}
+            <EventDateTime days={cateringDays} slot={slot} onChange={setSlot} mode={c.mode} />
+
+            {/* Dietary and notes */}
+            <Field label="Dietary and additional notes" htmlFor="cater-notes" id="catering-details" note="Every dietary order is wrapped and labelled separately.">
+              <textarea
+                id="cater-notes"
+                value={dietary}
+                onChange={(e) => setDietary(e.target.value.slice(0, 1000))}
+                rows={4}
+                placeholder="e.g. 3 vegetarian, 1 gluten-free, 1 nut allergy. Set-up, the occasion, anything else."
+                className={`${fieldBox} resize-y`}
+              />
+            </Field>
+
+            {/* Paying */}
+            {payMethods.includes("online") ? (
+              <div id="payment" className="scroll-mt-28">
+                <p className={fieldLabel}>Payment</p>
+                <div className="mt-2">{paymentBlock}</div>
+              </div>
+            ) : (
+              <PaySelect methods={payMethods} method={payMethod} onChange={setPickedMethod} mode={c.mode} />
+            )}
+
+            {/* Work orders */}
+            <details className="group rounded-xl ring-1 ring-stone-200 [&_summary::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-[15px] font-bold text-ink">
+                Ordering for work? Add a company, PO number or invoice email
+                <span className="text-[13px] font-semibold text-brand group-open:hidden">Add</span>
+              </summary>
+              <div className="grid gap-5 border-t border-stone-200 p-4 sm:grid-cols-2">
+                <Field label="Company" htmlFor="cater-company">
+                  <input id="cater-company" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Optional" autoComplete="organization" className={fieldBox} />
+                </Field>
+                <Field label="PO number" htmlFor="cater-po">
+                  <input id="cater-po" value={po} onChange={(e) => setPo(e.target.value)} placeholder="Optional" className={fieldBox} />
+                </Field>
+                <div className="sm:col-span-2" id="invoice">
+                  <Field label="Send the invoice to" htmlFor="cater-invoice">
+                    <input id="cater-invoice" type="email" value={invoiceEmail} onChange={(e) => setInvoiceEmail(e.target.value)} placeholder="accounts@company.com (optional)" className={fieldBox} />
+                  </Field>
+                </div>
+              </div>
+            </details>
+            <p className="text-[13px] text-stone-500">We&apos;ll call to confirm every catering order before we start.</p>
           </div>
         </div>
         <div className="mt-6">{summary}</div>
@@ -1007,7 +1152,7 @@ export default function Checkout({
           )}
 
           {/* How and where */}
-          <Section n={++n} title={isCatering ? "Catering pickup or delivery" : "Pickup or delivery"}>
+          <Section n={++n} title={isCatering ? "Catering pickup or delivery" : LAUNCH.delivery ? "Pickup or delivery" : "Pickup"}>
             {howWhere}
           </Section>
 

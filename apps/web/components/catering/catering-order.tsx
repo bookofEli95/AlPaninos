@@ -171,7 +171,8 @@ export function PackageCards({ packages, stores, initialStoreId, customPhone }: 
 
 const selectClass =
   "mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] font-bold text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/10";
-const fieldLabel = "text-xs font-bold uppercase tracking-wide text-stone-500";
+// The same label style as the rest of the catering form.
+const fieldLabel = "block text-[13px] font-extrabold font-accent uppercase tracking-[0.08em] text-stone-600";
 
 function PackageSelect({ id, label, value, packages, onPick }: { id: string; label: string; value: string; packages: CateringPackage[]; onPick: (pkg: CateringPackage) => void }) {
   return (
@@ -227,9 +228,9 @@ function PackageLine({
 
   return (
     <div className={plain ? "" : "rounded-xl p-4 ring-1 ring-stone-200 sm:p-5"}>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      <div className="space-y-5">
+        <PeopleInput id={`people-${line.lineId}`} stacked labelClassName={fieldLabel} label="Number of people attending" value={line.quantity} onChange={(n) => cart.setQuantity(line.lineId, n)} />
         <PackageSelect id={`package-${line.lineId}`} label="Package selection" value={pkg.id} packages={packages} onPick={(next) => cart.replace(line.lineId, lineFor(next, line.quantity))} />
-        <PeopleInput id={`people-${line.lineId}`} stacked label="Number of people" value={line.quantity} onChange={(n) => cart.setQuantity(line.lineId, n)} />
       </div>
       {pkg.description && <p className="mt-3 text-[14px] leading-6 text-stone-600">{tidyDescription(pkg.description)}</p>}
       {shown.length > 0 && (
@@ -327,9 +328,9 @@ export default function CateringOrder({ packages, stores, initialStoreId }: { pa
     <div className="space-y-5">
       {lines.length === 0 && (
         <>
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <div className="space-y-5">
+            <PeopleInput id="people-new" stacked labelClassName={fieldLabel} label="Number of people attending" value={people} onChange={setPeople} />
             <PackageSelect id="package-new" label="Package selection" value="" packages={here} onPick={(pkg) => startWith(pkg, people)} />
-            <PeopleInput id="people-new" stacked label="Number of people" value={people} onChange={setPeople} />
           </div>
           <p className="text-[14px] text-stone-500">
             Prices are per person, salad and dessert included.{" "}

@@ -5,7 +5,7 @@ import PageBanner from "@/components/page-banner";
 import ApplyDealButton, { DealList } from "@/components/ordering/apply-deal-button";
 import StoreSelect from "@/components/store-select";
 import { getDeals, dealTerms, dealValue } from "@/lib/deals";
-import { getStores, pickStore } from "@/lib/menu";
+import { getOrderingStores, pickStore } from "@/lib/menu";
 import type { PromoRow } from "@/lib/ordering/promo";
 
 export const metadata: Metadata = {
@@ -25,7 +25,7 @@ const PERKS = [
 // the code, and Apply Deal.
 export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
   const { store: storeParam } = await searchParams;
-  const stores = await getStores();
+  const stores = await getOrderingStores();
   const store = pickStore(stores, typeof storeParam === "string" ? storeParam : null);
   const deals = await getDeals(store?.id ?? null);
   return (
