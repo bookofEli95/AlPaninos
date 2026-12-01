@@ -85,9 +85,16 @@ export default function SiteFooter() {
 
         <div className="mt-10 flex flex-col items-center gap-2 border-t border-white/10 py-6 text-center text-[13px] sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-6 sm:text-left">
           <p>&copy; {new Date().getFullYear()} Al Panino&apos;s. All rights reserved.</p>
-          <span role="img" aria-label="Goat" className="text-[20px] leading-none">
-            🐐
-          </span>
+          <a
+            href="https://www.instagram.com/eli.the.goat/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Eli the Goat on Instagram (opens in a new tab)"
+            title="Eli the Goat"
+            className="inline-block rounded-full p-1.5 text-[20px] leading-none transition-transform duration-200 hover:-rotate-12 hover:scale-125 focus-visible:-rotate-12 focus-visible:scale-125"
+          >
+            <span aria-hidden>🐐</span>
+          </a>
           <p className="sm:text-right">Proudly made in Ontario, Canada.</p>
         </div>
       </div>
