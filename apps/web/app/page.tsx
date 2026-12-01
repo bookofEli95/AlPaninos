@@ -3,14 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, MapPin, Phone, UtensilsCrossed } from "lucide-react";
 import OrderableCard from "@/components/ordering/orderable-card";
-import RedPhoto from "@/components/brand/red-photo";
 import ApplyDealButton, { DealList } from "@/components/ordering/apply-deal-button";
 import type { PromoRow } from "@/lib/ordering/promo";
 import OrderStart from "@/components/order-start";
 import StoreStatus from "@/components/store-status";
 import ComingSoon from "@/components/coming-soon";
 import { everydayMenu, getMenu, getPopular, getStores, pickStore } from "@/lib/menu";
-import { isComingSoon, takesOnlineOrders } from "@/lib/launch";
+import { LAUNCH, isComingSoon, orderingArea, takesOnlineOrders } from "@/lib/launch";
+import HeroVideo from "@/components/hero-video";
 import { restaurantJsonLd } from "@/lib/seo";
 import { dealCategory, dealTerms, dealValue, getDeals, type Deal } from "@/lib/deals";
 import { weekSummary } from "@/lib/hours";
@@ -27,6 +27,8 @@ export default async function HomePage() {
   const stores = await getStores();
   // Only the stores taking online orders right now (lib/launch.ts).
   const ordering = stores.filter(takesOnlineOrders);
+  // One store and pickup only: phones get one big "Start Pickup Order".
+  const quickStart = ordering.length === 1 && !LAUNCH.delivery ? ordering[0] : null;
   const store = pickStore(ordering);
   const [menu, popular, deals] = store
     ? await Promise.all([getMenu(store.id), getPopular(store.id, 8), getDeals(store.id)])
@@ -45,32 +47,58 @@ export default async function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(stores.filter((s) => !isComingSoon(s)))) }} />
       {/* ---- Hero: start an order right here --------------------------- */}
+      {/* Phones: the food fills the screen, with the words and the order
+          button over the bottom of it. Big screens: the words and the order
+          box on the left, the food on the right. */}
       <section className="relative overflow-hidden bg-ink text-white">
-        <div className="grid lg:min-h-[640px] lg:grid-cols-2">
-          {/* The shop's sign in the brand red: above the words on phones,
-              behind the whole band on big screens. */}
-          <div className="relative aspect-[4/3] sm:aspect-[16/9] lg:absolute lg:inset-0 lg:aspect-auto">
-            <RedPhoto src="/media/storefront.jpg" alt="The red Al Paninos sign over the shop door" sizes="100vw" priority position="50% 0%" />
-            <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink via-ink/15 to-transparent lg:bg-gradient-to-r lg:from-ink lg:from-25% lg:via-ink/60 lg:via-55% lg:to-ink/0" />
-            <span className="absolute bottom-5 right-5 hidden rotate-2 rounded-md bg-gold px-3.5 py-2 text-[13px] font-extrabold uppercase tracking-wide text-wine shadow-lg sm:block">
+        <div className="relative lg:grid lg:min-h-[680px] lg:grid-cols-2">
+          <div className="absolute inset-0 lg:left-[40%]">
+            <HeroVideo src="/media/hero-sandwich.mp4" poster="/media/hero-sandwich.jpg" buttonClassName="right-4 top-4 lg:bottom-6 lg:right-6 lg:top-auto" />
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-ink)_10%,rgb(28_25_23/0.8)_34%,rgb(28_25_23/0.1)_62%,rgb(28_25_23/0.3)_100%)] lg:bg-[linear-gradient(to_right,var(--color-ink)_0%,rgb(28_25_23/0.6)_22%,rgb(28_25_23/0)_55%)]"
+            />
+            <span className="absolute left-4 top-4 -rotate-3 rounded-md bg-gold px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-wide text-wine shadow-lg sm:left-auto sm:right-16 sm:text-[13px] lg:right-6 lg:top-6">
               +10 PaninoPoints per $1
             </span>
           </div>
 
-          <div className="relative flex items-center">
-            <div className="w-full px-4 pb-14 pt-2 sm:px-6 lg:ml-auto lg:max-w-[640px] lg:py-20 lg:pr-14">
+          <div className="relative flex min-h-[calc(100svh-var(--header-height))] items-end lg:min-h-0 lg:items-center">
+            <div className="w-full px-5 pb-9 pt-40 sm:px-6 lg:ml-auto lg:max-w-[640px] lg:py-20 lg:pr-14">
               <p className="text-[13px] font-extrabold font-accent uppercase tracking-[0.18em] text-gold">Fresh off the press</p>
-              <h1 className="mt-4 font-display text-[2.75rem] font-extrabold leading-[1] tracking-tight sm:text-6xl xl:text-[4.25rem]">
+              <h1 className="mt-3 font-display text-[3.4rem] font-extrabold leading-[0.95] tracking-tight drop-shadow-[0_2px_12px_rgb(0_0_0/0.35)] sm:text-6xl xl:text-[4.5rem]">
                 Pressed hot.
                 <br />
                 Stacked high.
               </h1>
-              <p className="mt-5 max-w-md text-lg leading-8 text-stone-300">
-                Toasted paninos, wraps and loaded fries, made to order in St. Thomas and London.
+              <p className="mt-4 max-w-md text-[17px] leading-7 text-stone-200 sm:text-lg sm:leading-8">
+                Toasted paninos, wraps and loaded fries, made to order in {orderingArea}, Ontario.
               </p>
-              <div className="mt-8 max-w-md">
-                <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address }))} />
-              </div>
+              {quickStart ? (
+                <>
+                  {/* One store, pickup only: one button, straight to its menu. */}
+                  <Link
+                    href={`/menu?store=${quickStart.id}&mode=pickup`}
+                    className="group mt-7 flex items-center justify-between gap-4 rounded-xl bg-brand px-5 py-4 shadow-2xl shadow-black/40 transition-colors hover:bg-brand-dark lg:hidden"
+                  >
+                    <span>
+                      <span className="block text-[17px] font-extrabold uppercase tracking-wide">Start Pickup Order</span>
+                      <span className="mt-0.5 block text-[13px] font-semibold text-white/80">
+                        {quickStart.name}
+                        {quickStart.address ? ` · ${quickStart.address.split(",")[0]}` : ""}
+                      </span>
+                    </span>
+                    <ArrowRight className="size-6 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
+                  <div className="mt-8 hidden max-w-md lg:block">
+                    <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address }))} />
+                  </div>
+                </>
+              ) : (
+                <div className="mt-8 max-w-md">
+                  <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address }))} />
+                </div>
+              )}
               <Link href="/catering" className="group mt-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-stone-300 hover:text-white">
                 Feeding a crowd? <span className="font-bold text-white underline decoration-gold decoration-2 underline-offset-4">Order catering</span>
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
