@@ -23,6 +23,7 @@ import { useCartBarSpace } from '../hooks/useCartBarSpace';
 import { storeStatus } from '../lib/hours';
 import { canOrderAsap, estimateReadyMinutes } from '../lib/orderTiming';
 import { switchStore } from '../lib/storeSwitch';
+import { deliveryAllowed, takesOnlineOrders } from '../lib/launch';
 import AddressAutocomplete from './AddressAutocomplete';
 import SavedAddressChips from './SavedAddressChips';
 
@@ -57,7 +58,11 @@ export default function OrderTypeSheet({ visible, onClose, onStoreChanged, fallb
   const cartLocationId = useCartStore((state) => (state.items.length > 0 ? state.locationId : null));
   const browsingLocationId = useLocationStore((state) => state.locationId);
   const currentLocationId = cartLocationId ?? browsingLocationId ?? fallbackLocationId ?? null;
-  const { data: locations } = useLocations();
+  const { data: allLocations } = useLocations();
+  // Only the stores taking online orders (lib/launch.ts).
+  const locations = allLocations?.filter(takesOnlineOrders);
+  // Delivery only where it's offered: catering, or once delivery is on.
+  const canDeliver = useCartStore((state) => deliveryAllowed(state.items));
   const session = useAuthStore((state) => state.session);
   const isAnonymous = session?.user?.is_anonymous ?? false;
   const rushMinutes = useStoreRush(visible ? currentLocationId : null);
@@ -179,52 +184,67 @@ export default function OrderTypeSheet({ visible, onClose, onStoreChanged, fallb
             </TouchableOpacity>
           </View>
 
-          {/* Pickup / Delivery -- a white pill slides between the two */}
-          <View
-            className="flex-row bg-[#E7E5E4] rounded-2xl mb-5"
-            style={{ padding: 4 }}
-            onLayout={(e) => setSwitchWidth(e.nativeEvent.layout.width)}
-          >
-            {switchWidth > 0 && (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.indicator,
-                  { width: (switchWidth - 8) / 2 },
-                  indicatorStyle,
-                ]}
-              />
-            )}
-            {(['pickup', 'delivery'] as const).map((type) => {
-              const active = orderType === type;
-              return (
-                <Pressable
-                  key={type}
-                  onPress={() => choose(type)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: active }}
-                  style={styles.segment}
-                >
-                  <View className="flex-row items-center">
-                    <Ionicons
-                      name={type === 'pickup' ? 'storefront' : 'car'}
-                      size={17}
-                      color={active ? RED : '#78716C'}
-                    />
-                    <Text
-                      className="font-inter-bold text-[15px] ml-1.5"
-                      style={{ color: active ? RED : '#78716C' }}
-                    >
-                      {type === 'pickup' ? 'Pickup' : 'Delivery'}
+          {/* Pickup / Delivery -- a white pill slides between the two. Pickup
+              only while delivery isn't offered (lib/launch.ts). */}
+          {canDeliver ? (
+            <View
+              className="flex-row bg-[#E7E5E4] rounded-2xl mb-5"
+              style={{ padding: 4 }}
+              onLayout={(e) => setSwitchWidth(e.nativeEvent.layout.width)}
+            >
+              {switchWidth > 0 && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.indicator,
+                    { width: (switchWidth - 8) / 2 },
+                    indicatorStyle,
+                  ]}
+                />
+              )}
+              {(['pickup', 'delivery'] as const).map((type) => {
+                const active = orderType === type;
+                return (
+                  <Pressable
+                    key={type}
+                    onPress={() => choose(type)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    style={styles.segment}
+                  >
+                    <View className="flex-row items-center">
+                      <Ionicons
+                        name={type === 'pickup' ? 'storefront' : 'car'}
+                        size={17}
+                        color={active ? RED : '#78716C'}
+                      />
+                      <Text
+                        className="font-inter-bold text-[15px] ml-1.5"
+                        style={{ color: active ? RED : '#78716C' }}
+                      >
+                        {type === 'pickup' ? 'Pickup' : 'Delivery'}
+                      </Text>
+                    </View>
+                    <Text className="text-xs font-inter-medium mt-0.5" style={{ color: active ? '#57534E' : '#A8A29E' }}>
+                      {timeLine(type)}
                     </Text>
-                  </View>
-                  <Text className="text-xs font-inter-medium mt-0.5" style={{ color: active ? '#57534E' : '#A8A29E' }}>
-                    {timeLine(type)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <View className="flex-row items-center bg-white rounded-2xl mb-5 px-4 py-3" style={{ borderWidth: 1, borderColor: '#E7E5E4' }}>
+              <Ionicons name="storefront" size={17} color={RED} />
+              <View className="ml-2 flex-1">
+                <Text className="font-inter-bold text-[15px]" style={{ color: RED }}>
+                  Pickup
+                </Text>
+                <Text className="text-xs font-inter-medium mt-0.5" style={{ color: '#57534E' }}>
+                  {timeLine('pickup')}
+                </Text>
+              </View>
+            </View>
+          )}
 
           {!!locations?.length && (
             <View className="mb-4">

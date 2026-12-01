@@ -15,6 +15,7 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 import { useLocationDetails } from '../../hooks/useLocationDetails';
 import { appliedPromoFromRow, hasCategoryScope, hasUserRedeemedCode, resolvePromoCategoryIds } from '../../lib/promoEligibility';
 import NotifyPreferenceToggle from '../../components/NotifyPreferenceToggle';
+import { LAUNCH } from '../../lib/launch';
 import CountryPickerSheet from '../../components/CountryPickerSheet';
 import TimeSlotPickerSheet from '../../components/TimeSlotPickerSheet';
 import OrderTypeSheet from '../../components/OrderTypeSheet';
@@ -202,8 +203,10 @@ export default function CartScreen() {
     enabled: !!locationId,
     staleTime: 60_000,
   });
-  const otherWay: PayMethod = isCateringOrder ? 'invoice' : 'in_store';
-  const payMethods: PayMethod[] = onlinePayments ? ['online', otherWay] : [otherWay];
+  // By card (where the store takes it) or at the store. Catering: at pickup /
+  // delivery, or by invoice -- not by card, since the store calls to
+  // confirm first and the total can change on that call (as on the website).
+  const payMethods: PayMethod[] = isCateringOrder ? ['in_store', 'invoice'] : onlinePayments ? ['online', 'in_store'] : ['in_store'];
   const [pickedMethod, setPickedMethod] = useState<PayMethod | null>(null);
   const payMethod = pickedMethod && payMethods.includes(pickedMethod) ? pickedMethod : payMethods[0];
   const [pickedTip, setPickedTip] = useState<TipChoice | null>(null);
@@ -597,7 +600,7 @@ export default function CartScreen() {
       Alert.alert('Invalid Invoice Email', 'Please check the email address the invoice should go to, or leave it blank.');
       return;
     }
-    if (!notifyEmail && !notifySms) {
+    if (!notifyEmail && !(LAUNCH.textUpdates && notifySms)) {
       hapticError();
       Alert.alert('Notification Preference', 'Choose at least one way to receive order updates.');
       return;
@@ -683,7 +686,7 @@ export default function CartScreen() {
           customer_phone: customerPhone,
           customer_email: isAnonymous ? guestEmail.trim() : user?.email,
           notify_email: notifyEmail,
-          notify_sms: notifySms,
+          notify_sms: LAUNCH.textUpdates && notifySms,
           // Only a code that actually takes money off is sent (and so
           // recorded, and if single-use, spent) -- applying a deal whose
           // rules the cart doesn't meet mustn't burn it for $0. The

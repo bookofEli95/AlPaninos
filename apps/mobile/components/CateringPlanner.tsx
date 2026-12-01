@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +17,7 @@ import {
 } from '../lib/cateringPlanner';
 import { CATERING_MIN_SUBTOTAL, servesLabel } from '../lib/catering';
 import { tabularNums } from '../lib/typography';
+import { CATERING_MENU_URL } from '../lib/launch';
 
 const QUICK_COUNTS = [10, 20, 30, 50];
 
@@ -151,6 +152,18 @@ export default function CateringPlanner({ packages }: { packages: PlannerPackage
 
   return (
     <View className="bg-white border border-stone-200 rounded-2xl p-4 mx-2 mb-3 shadow-sm">
+      {/* The store's catering menu, as a PDF (the same one the website has). */}
+      <TouchableOpacity
+        onPress={() => Linking.openURL(CATERING_MENU_URL).catch(() => {})}
+        accessibilityRole="link"
+        activeOpacity={0.85}
+        className="flex-row items-center justify-center bg-[#A61C14] rounded-full py-2.5 mb-4 active:bg-[#85140E]"
+      >
+        <Ionicons name="download-outline" size={17} color="#F4ECE1" />
+        <Text className="text-[#F4ECE1] font-inter-bold text-[13px] uppercase ml-2" style={{ letterSpacing: 0.5 }}>
+          Download our catering menu
+        </Text>
+      </TouchableOpacity>
       <View className="flex-row items-center mb-3">
         <Ionicons name="calculator-outline" size={18} color="#A61C14" />
         <Text className="text-base font-inter-bold text-[#1C1917] ml-2">How Many Are You Feeding?</Text>

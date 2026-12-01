@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabase';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import CountryPickerSheet from '../../components/CountryPickerSheet';
 import NotifyPreferenceToggle from '../../components/NotifyPreferenceToggle';
+import { LAUNCH } from '../../lib/launch';
 import ErrorBanner from '../../components/ErrorBanner';
 import SignupCodeSheet from '../../components/SignupCodeSheet';
 import SocialSignInButtons from '../../components/SocialSignInButtons';
@@ -70,7 +71,7 @@ export default function Register() {
       setErrorMessage(`Please enter a valid phone number for ${country.name}.`);
       return;
     }
-    if (!notifyEmail && !notifySms) {
+    if (!notifyEmail && !(LAUNCH.textUpdates && notifySms)) {
       setErrorMessage('Choose at least one way to receive order updates.');
       return;
     }
@@ -91,7 +92,7 @@ export default function Register() {
           phone: `+${country.dialCode}${phone.trim()}`,
           address: address.trim() || null,
           notify_email: notifyEmail,
-          notify_sms: notifySms,
+          notify_sms: LAUNCH.textUpdates && notifySms,
         },
       },
     });

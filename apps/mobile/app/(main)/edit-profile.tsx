@@ -20,6 +20,7 @@ import { useLocationStore } from '../../store/locationStore';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import CountryPickerSheet from '../../components/CountryPickerSheet';
 import NotifyPreferenceToggle from '../../components/NotifyPreferenceToggle';
+import { LAUNCH } from '../../lib/launch';
 import ErrorBanner from '../../components/ErrorBanner';
 import { Country, DEFAULT_COUNTRY, formatPhoneNumber, isValidPhoneForCountry, parsePhone } from '../../lib/countries';
 import { isValidEmail } from '../../lib/passwordStrength';
@@ -154,7 +155,7 @@ export default function EditProfile() {
       setErrorMessage(`Please enter a valid phone number for ${country.name}.`);
       return;
     }
-    if (showNotify && !notifyEmail && !notifySms) {
+    if (showNotify && !notifyEmail && !(LAUNCH.textUpdates && notifySms)) {
       setErrorMessage('Choose at least one way to receive order updates.');
       return;
     }
@@ -169,7 +170,8 @@ export default function EditProfile() {
     if (showAddress) changes.address = address.trim();
     if (showNotify) {
       changes.notify_email = notifyEmail;
-      changes.notify_sms = notifySms;
+      // Their text choice is kept as it was while texts are off.
+      if (LAUNCH.textUpdates) changes.notify_sms = notifySms;
     }
 
     setLoading(true);

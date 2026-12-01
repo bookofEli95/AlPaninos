@@ -50,6 +50,7 @@ import { switchStore } from '../../lib/storeSwitch';
 import { useCartBarSpace } from '../../hooks/useCartBarSpace';
 import { canOrderAsap, estimateReadyMinutes, formatDayAndTime, getEtaDisplay, getOrderDays } from '../../lib/orderTiming';
 import OrderTypeSheet from '../../components/OrderTypeSheet';
+import { LAUNCH, isComingSoon, takesOnlineOrders } from '../../lib/launch';
 
 // Home: a full-screen showcase of the food, and one decision -- Pickup or
 // Delivery -- from the store that's already picked for them. Everything
@@ -348,6 +349,9 @@ export default function HomeScreen() {
       return a.distanceKm - b.distanceKm;
     });
   }, [locations, userCoords]);
+  // The stores taking online orders right now (lib/launch.ts): the only
+  // ones an order can start from.
+  const orderingLocations = useMemo(() => sortedLocations.filter(takesOnlineOrders), [sortedLocations]);
 
   // The store Pickup and Delivery order from: the one the cart is already
   // from, else one they picked themselves since opening the app, else the
@@ -356,26 +360,34 @@ export default function HomeScreen() {
   // from the nearest -- they may be in St. Thomas today and London tomorrow.
   const pickedThisSession = useLocationStore((state) => state.pickedThisSession);
   const selectedStore = useMemo(() => {
-    if (!sortedLocations.length) return null;
+    if (!orderingLocations.length) return null;
     return (
-      sortedLocations.find((l: any) => l.id === cartLocationId) ??
-      (pickedThisSession ? sortedLocations.find((l: any) => l.id === storedLocationId) : null) ??
-      (userCoords ? sortedLocations[0] : null) ??
-      sortedLocations.find((l: any) => l.id === storedLocationId) ??
-      sortedLocations.find((l: any) => storeStatus(l.hours, now).open) ??
-      sortedLocations[0]
+      orderingLocations.find((l: any) => l.id === cartLocationId) ??
+      (pickedThisSession ? orderingLocations.find((l: any) => l.id === storedLocationId) : null) ??
+      (userCoords ? orderingLocations[0] : null) ??
+      orderingLocations.find((l: any) => l.id === storedLocationId) ??
+      orderingLocations.find((l: any) => storeStatus(l.hours, now).open) ??
+      orderingLocations[0]
     );
-  }, [sortedLocations, cartLocationId, pickedThisSession, storedLocationId, userCoords, now]);
+  }, [orderingLocations, cartLocationId, pickedThisSession, storedLocationId, userCoords, now]);
 
   // Make the nearest store the current one everywhere else too (the store
   // sheet, the Menu tab), not just on Home.
   useEffect(() => {
     if (!userCoords || pickedThisSession || cartLocationId) return;
-    const nearest = sortedLocations[0];
+    const nearest = orderingLocations[0];
     if (nearest && nearest.distanceKm != null && nearest.id !== storedLocationId) {
       useLocationStore.getState().setNearestLocationId(nearest.id);
     }
-  }, [userCoords, pickedThisSession, cartLocationId, sortedLocations, storedLocationId]);
+  }, [userCoords, pickedThisSession, cartLocationId, orderingLocations, storedLocationId]);
+  // A store saved from before that isn't taking online orders now: the
+  // menu and cart move to one that is.
+  useEffect(() => {
+    if (!storedLocationId || !orderingLocations.length) return;
+    if (!orderingLocations.some((l: any) => l.id === storedLocationId)) {
+      useLocationStore.getState().setNearestLocationId(orderingLocations[0].id);
+    }
+  }, [storedLocationId, orderingLocations]);
   const selectedStatus = selectedStore ? storeStatus(selectedStore.hours, now) : null;
   const selectedStoreId: string | null = selectedStore?.id ?? null;
 
@@ -591,9 +603,9 @@ export default function HomeScreen() {
   };
 
   // The hero's Pickup / Delivery: the first tap picks one, a second tap on
-  // the picked one starts the order.
+  // the picked one starts the order. Pickup only (no delivery yet): one tap.
   const handleHeroPress = (type: 'pickup' | 'delivery') => {
-    if (chosen === type) {
+    if (chosen === type || !LAUNCH.delivery) {
       handleGo(type);
       return;
     }
@@ -815,6 +827,7 @@ export default function HomeScreen() {
                 disabled={!selectedStoreId || !!going}
                 onPress={() => handleHeroPress('pickup')}
               />
+              {LAUNCH.delivery && (
               <HeroOrderButton
                 title="Delivery"
                 icon="car"
@@ -830,6 +843,7 @@ export default function HomeScreen() {
                 disabled={!selectedStoreId || !!going}
                 onPress={() => handleHeroPress('delivery')}
               />
+              )}
             </Animated.View>
 
             {/* The store both buttons order from */}
@@ -1073,8 +1087,22 @@ export default function HomeScreen() {
             [1, 2].map((i) => <SkeletonBox key={i} height={110} borderRadius={16} style={{ marginBottom: 12 }} />)
           ) : (
             sortedLocations.map((item: any) => {
+              // Not open yet: just its name and COMING SOON.
+              if (isComingSoon(item)) {
+                return (
+                  <View key={item.id} className="bg-white p-5 rounded-2xl mb-3 border border-stone-200 shadow-sm items-center">
+                    <Text className="text-lg font-inter-bold text-[#1C1917] text-center">{item.name}</Text>
+                    <View style={styles.comingSoon}>
+                      <Text className="font-display-bold text-[#A61C14] text-lg" style={{ letterSpacing: 2 }}>
+                        COMING SOON
+                      </Text>
+                    </View>
+                  </View>
+                );
+              }
               const status = storeStatus(item.hours, now);
               const selected = item.id === selectedStoreId;
+              const ordersOnline = takesOnlineOrders(item);
               return (
                 <View
                   key={item.id}
@@ -1102,22 +1130,28 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                   </View>
-                  <View className="flex-row mt-3" style={{ gap: 8 }}>
-                    <StoreOrderButton
-                      label="Pickup"
-                      icon="bag-handle"
-                      loading={going === `${item.id}:pickup`}
-                      disabled={!!going}
-                      onPress={() => handleGo('pickup', item.id)}
-                    />
-                    <StoreOrderButton
-                      label="Delivery"
-                      icon="car"
-                      loading={going === `${item.id}:delivery`}
-                      disabled={!!going}
-                      onPress={() => handleGo('delivery', item.id)}
-                    />
-                  </View>
+                  {ordersOnline ? (
+                    <View className="flex-row mt-3" style={{ gap: 8 }}>
+                      <StoreOrderButton
+                        label="Pickup"
+                        icon="bag-handle"
+                        loading={going === `${item.id}:pickup`}
+                        disabled={!!going}
+                        onPress={() => handleGo('pickup', item.id)}
+                      />
+                      {LAUNCH.delivery && (
+                        <StoreOrderButton
+                          label="Delivery"
+                          icon="car"
+                          loading={going === `${item.id}:delivery`}
+                          disabled={!!going}
+                          onPress={() => handleGo('delivery', item.id)}
+                        />
+                      )}
+                    </View>
+                  ) : (
+                    <Text className="text-xs font-inter-bold text-stone-500 uppercase mt-3">Online ordering coming soon</Text>
+                  )}
                 </View>
               );
             })
@@ -1132,6 +1166,16 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  // The red "COMING SOON" stamp on a store that isn't open yet.
+  comingSoon: {
+    marginTop: 10,
+    borderWidth: 2.5,
+    borderColor: '#A61C14',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    transform: [{ rotate: '-2deg' }],
+  },
   storeButton: {
     flex: 1,
     flexDirection: 'row',

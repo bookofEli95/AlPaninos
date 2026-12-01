@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LAUNCH } from '../lib/launch';
 
 type Props = {
   notifyEmail: boolean;
@@ -23,7 +24,7 @@ export default function NotifyPreferenceToggle({
       <View className="flex-row">
         <TouchableOpacity
           onPress={() => onChangeEmail(!notifyEmail)}
-          className={`flex-row items-center flex-1 mr-2 py-3 rounded-xl border ${
+          className={`flex-row items-center flex-1 ${LAUNCH.textUpdates ? 'mr-2' : ''} py-3 rounded-xl border ${
             notifyEmail ? 'bg-[#A61C14] border-[#A61C14]' : 'bg-white border-stone-300'
           } justify-center`}
         >
@@ -32,6 +33,8 @@ export default function NotifyPreferenceToggle({
             Email
           </Text>
         </TouchableOpacity>
+        {/* Texts only once a texting service is set up (lib/launch.ts). */}
+        {LAUNCH.textUpdates && (
         <TouchableOpacity
           onPress={() => onChangeSms(!notifySms)}
           className={`flex-row items-center flex-1 ml-2 py-3 rounded-xl border ${
@@ -43,6 +46,7 @@ export default function NotifyPreferenceToggle({
             Text
           </Text>
         </TouchableOpacity>
+        )}
       </View>
     </View>
   );

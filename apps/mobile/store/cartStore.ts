@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { deliveryAllowed } from '../lib/launch';
 
 export type CartModifier = {
   optionId: string;
@@ -106,7 +107,9 @@ export const useCartStore = create<CartState>((set) => ({
     };
   }),
 
-  setOrderType: (type) => set((state) => {
+  setOrderType: (requested) => set((state) => {
+    // Delivery only where it's offered (lib/launch.ts): otherwise pickup.
+    const type = requested === 'delivery' && !deliveryAllowed(state.items) ? 'pickup' : requested;
     const updatedCart = { ...(state.carts[state.activeUserId] || defaultCart), orderType: type };
     return {
       orderType: type,
@@ -293,3 +296,9 @@ export const useCartStore = create<CartState>((set) => ({
     };
   }),
 }));
+
+// A cart that can't be delivered any more (say the catering package came
+// out of it, or delivery is switched off) goes back to pickup.
+useCartStore.subscribe((state) => {
+  if (state.orderType === 'delivery' && !deliveryAllowed(state.items)) state.setOrderType('pickup');
+});

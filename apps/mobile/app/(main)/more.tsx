@@ -7,6 +7,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
 import { useLocations } from '../../hooks/useLocations';
 import { storeStatus } from '../../lib/hours';
+import { isComingSoon } from '../../lib/launch';
 import AccountSetupSheet from '../../components/AccountSetupSheet';
 import GuestJoinCard from '../../components/GuestJoinCard';
 import { confirmSwitchToExistingAccount, signOutToLogin as signOutToLoginScreen, welcomeNewAccount } from '../../lib/guestSession';
@@ -120,6 +121,29 @@ export default function MoreScreen() {
               Our Stores
             </Text>
             {locations.map((location: any) => {
+              // Not open yet: just its name and COMING SOON (lib/launch.ts).
+              if (isComingSoon(location)) {
+                return (
+                  <View key={location.id} className="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 mb-3 items-center">
+                    <Text className="text-base font-inter-bold text-[#1C1917] text-center">Al Panino's {location.name}</Text>
+                    <View
+                      style={{
+                        marginTop: 10,
+                        borderWidth: 2.5,
+                        borderColor: '#A61C14',
+                        borderRadius: 8,
+                        paddingHorizontal: 14,
+                        paddingVertical: 4,
+                        transform: [{ rotate: '-2deg' }],
+                      }}
+                    >
+                      <Text className="font-display-bold text-[#A61C14] text-lg" style={{ letterSpacing: 2 }}>
+                        COMING SOON
+                      </Text>
+                    </View>
+                  </View>
+                );
+              }
               // Same wording as Home's store cards: "Open until 9PM",
               // "Opens tomorrow at 11AM"...
               const status = storeStatus(location.hours);
