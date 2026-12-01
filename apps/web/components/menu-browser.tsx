@@ -32,6 +32,34 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
   );
   const resultCount = shown.reduce((n, s) => n + s.items.length, 0);
 
+  // Arriving with #<section> (the home page's "What are you craving?" tiles,
+  // a deal): go to that section once the menu is on screen. The menu opens
+  // behind a loading screen, so the browser's own jump finds nothing to jump
+  // to. Once more shortly after, in case anything above it grew, unless
+  // they've started scrolling by then.
+  useEffect(() => {
+    let moved = false;
+    const stop = () => (moved = true);
+    const go = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      const target = id ? document.getElementById(id) : null;
+      if (target) target.scrollIntoView({ block: "start" });
+    };
+    go();
+    const again = window.setTimeout(() => !moved && go(), 400);
+    window.addEventListener("wheel", stop, { once: true, passive: true });
+    window.addEventListener("touchstart", stop, { once: true, passive: true });
+    window.addEventListener("keydown", stop, { once: true });
+    window.addEventListener("hashchange", go);
+    return () => {
+      window.clearTimeout(again);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+      window.removeEventListener("hashchange", go);
+    };
+  }, []);
+
   // The section nearest the top of the screen is the active one.
   useEffect(() => {
     const headings = shown.map((s) => document.getElementById(s.category.id)).filter(Boolean) as HTMLElement[];
@@ -114,7 +142,7 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
           <div id="menu-items" className="scroll-mt-32 space-y-14 pt-8">
             {shown.map(({ category, items }, sectionIndex) => (
               <section key={category.id} aria-labelledby={`${category.id}-title`}>
-                <div id={category.id} className="flex scroll-mt-32 items-baseline justify-between gap-3 border-b border-stone-200 pb-3">
+                <div id={category.id} className="flex scroll-mt-14 items-baseline justify-between gap-3 border-b border-stone-200 pb-3">
                   <h2 id={`${category.id}-title`} className="font-display text-[1.9rem] font-extrabold tracking-tight text-ink">
                     {category.name}
                   </h2>
