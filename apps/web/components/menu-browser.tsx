@@ -33,30 +33,29 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
   const resultCount = shown.reduce((n, s) => n + s.items.length, 0);
 
   // Arriving with #<section> (the home page's "What are you craving?" tiles,
-  // a deal): go to that section once the menu is on screen. The menu opens
-  // behind a loading screen, so the browser's own jump finds nothing to jump
-  // to. Once more shortly after, in case anything above it grew, unless
-  // they've started scrolling by then.
+  // a deal): straight to that section once the menu is on screen -- if it
+  // opened behind its loading screen, the browser's own jump found nothing
+  // to jump to. Once more shortly after, in case anything above it grew,
+  // unless they've started scrolling by then. (The category bar's own links
+  // glide there as usual.)
   useEffect(() => {
     let moved = false;
     const stop = () => (moved = true);
     const go = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
       const target = id ? document.getElementById(id) : null;
-      if (target) target.scrollIntoView({ block: "start" });
+      if (target) target.scrollIntoView({ block: "start", behavior: "instant" });
     };
     go();
     const again = window.setTimeout(() => !moved && go(), 400);
     window.addEventListener("wheel", stop, { once: true, passive: true });
     window.addEventListener("touchstart", stop, { once: true, passive: true });
     window.addEventListener("keydown", stop, { once: true });
-    window.addEventListener("hashchange", go);
     return () => {
       window.clearTimeout(again);
       window.removeEventListener("wheel", stop);
       window.removeEventListener("touchstart", stop);
       window.removeEventListener("keydown", stop);
-      window.removeEventListener("hashchange", go);
     };
   }, []);
 

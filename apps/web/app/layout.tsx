@@ -31,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-CA" className={`${inter.variable} ${fjalla.variable}`}>
+    <html lang="en-CA" className={`${inter.variable} ${fjalla.variable}`} data-scroll-behavior="smooth">
       <head>
         {/* The brand's Adobe fonts (Contempora Sans Condensed, Sweet Sans Pro). */}
         <link rel="preconnect" href="https://use.typekit.net" crossOrigin="anonymous" />

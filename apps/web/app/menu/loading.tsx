@@ -1,7 +1,11 @@
-// While a store's menu loads: the page's shape, so nothing jumps.
+import ScrollToTop from "@/components/scroll-to-top";
+
+// While a store's menu loads: the page's shape, so nothing jumps -- shown
+// from its top (not the end of the page they came from).
 export default function MenuLoading() {
   return (
     <div aria-busy="true" aria-label="Loading the menu">
+      <ScrollToTop />
       <div className="bg-ink">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <div className="h-4 w-28 animate-pulse rounded bg-white/10" />

@@ -142,7 +142,7 @@ export default async function HomePage() {
               {sections.map(({ category, items }, index) => {
                 const photo = category.image_url ?? items.find((i) => i.image_url)?.image_url;
                 return (
-                  <Link key={category.id} href={`/menu${store ? `?store=${store.id}` : ""}#${category.id}`} className="group block">
+                  <Link key={category.id} href={`/menu${store ? `?store=${store.id}` : ""}#${category.id}`} prefetch className="group block">
                     <div className="relative aspect-square overflow-hidden rounded-xl bg-cream-deep">
                       {photo ? (
                         <Image
