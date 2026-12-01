@@ -14,7 +14,10 @@
 //   (unset)  -- card payments aren't set up: nothing is charged
 //   'test'   -- pretend payments for testing, with test tokens only:
 //               test_ok, test_decline, test_cvv, test_expired, test_unknown
-//   'clover' -- added when Clover is linked
+//   'clover' -- Clover's ecommerce charges, with the token from Clover's
+//               card boxes. Needs CLOVER_PRIVATE_TOKEN (the private token
+//               from the Clover dashboard's Ecommerce API tokens);
+//               CLOVER_ENV=sandbox uses Clover's test system.
 //
 // Answers 200 with { status } for every result a customer should read:
 //   'paid' | 'declined' (+ message) | 'unknown' (+ message) |
@@ -27,6 +30,8 @@ type ChargeInput = {
   orderId: string;
   locationId: string;
   email: string | null;
+  // The customer's IP address, which Clover uses for fraud checks.
+  clientIp: string | null;
 };
 type ChargeResult =
   | { outcome: 'approved'; ref: string; card: string | null }
@@ -48,6 +53,8 @@ const DECLINE_MESSAGES: Record<string, string> = {
   expired_card: 'That card has expired. Please use another card.',
   incorrect_zip: "The postal code doesn't match this card. Please check it and try again.",
   incorrect_number: "That card number isn't right. Please check it and try again.",
+  retry_card: "We couldn't charge that card. Please enter your card details again and retry.",
+  not_working: "Card payments aren't working right now. Please choose to pay at the store, or call us.",
 };
 const DECLINED = 'Your card was declined. Please try another card, or choose to pay at the store.';
 const UNKNOWN = "We couldn't confirm your payment. Please don't pay again. Call the store and we'll check it for you.";
@@ -64,10 +71,96 @@ function testCharge(token: string): ChargeResult {
 }
 const testProvider: Provider = { charge: ({ token }) => Promise.resolve(testCharge(token)) };
 
+// ---- Clover --------------------------------------------------------------
+const CLOVER_API =
+  Deno.env.get('CLOVER_API_URL') ??
+  (Deno.env.get('CLOVER_ENV') === 'sandbox' ? 'https://scl-sandbox.dev.clover.com' : 'https://scl.clover.com');
+
+// Clover's decline and error codes, as the reasons above.
+function cloverReason(code: string): string {
+  const c = code.toLowerCase();
+  if (/cvc|cvv/.test(c)) return 'incorrect_cvc';
+  if (/expired/.test(c)) return 'expired_card';
+  if (/zip|postal|avs/.test(c)) return 'incorrect_zip';
+  if (/number|invalid_card|card_number/.test(c)) return 'incorrect_number';
+  return 'card_declined';
+}
+
+// "Visa •••• 4242" from what Clover says about the card.
+function cloverCard(source: any): string | null {
+  const brand = String(source?.brand ?? '').trim();
+  const last4 = String(source?.last4 ?? '').trim();
+  if (!last4) return brand || null;
+  const name = brand ? brand.charAt(0).toUpperCase() + brand.slice(1).toLowerCase() : 'Card';
+  return `${name} •••• ${last4}`;
+}
+
+function cloverProvider(privateToken: string): Provider {
+  return {
+    charge: async ({ amountCents, token, orderId, clientIp }) => {
+      // Clover's own retry key is the order: however often this is asked,
+      // Clover charges the order once.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 25_000);
+      let res: Response;
+      try {
+        res = await fetch(`${CLOVER_API}/v1/charges`, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${privateToken}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'idempotency-key': orderId,
+            ...(clientIp ? { 'x-forwarded-for': clientIp } : {}),
+          },
+          body: JSON.stringify({
+            amount: amountCents,
+            currency: 'cad',
+            source: token,
+            capture: true,
+            ecomind: 'ecom',
+            // The order number the store screen shows (#ABCD1234).
+            external_reference_id: `AP${orderId.slice(0, 8).toUpperCase()}`,
+          }),
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      // (A timeout or lost connection throws: the caller keeps the order
+      // for the store to check, since it may have gone through.)
+      const body = await res.json().catch(() => null);
+
+      if (res.ok) {
+        if (body?.paid === true || body?.status === 'succeeded') {
+          return { outcome: 'approved', ref: String(body.id ?? ''), card: cloverCard(body.source) };
+        }
+        console.error('Clover answered without a payment:', res.status, JSON.stringify(body?.status ?? null));
+        return { outcome: 'unknown' };
+      }
+      const code = String(body?.error?.declineCode ?? body?.error?.code ?? body?.code ?? '');
+      console.error('Clover charge not approved:', res.status, code, String(body?.error?.message ?? body?.message ?? ''));
+      // The card was declined.
+      if (res.status === 402) return { outcome: 'declined', reason: cloverReason(code) };
+      // Clover's own trouble, or busy with this same order: it may have gone
+      // through, so the store checks.
+      if (res.status >= 500 || res.status === 408 || res.status === 409) return { outcome: 'unknown' };
+      // The website's Clover keys aren't right: nothing was charged.
+      if (res.status === 401 || res.status === 403) return { outcome: 'declined', reason: 'not_working' };
+      // Anything else was turned down before charging (an old or used card
+      // token, too many tries): nothing was charged.
+      return { outcome: 'declined', reason: 'retry_card' };
+    },
+  };
+}
+
 function pickProvider(): Provider | null {
   const name = Deno.env.get('PAYMENTS_PROVIDER') ?? '';
   if (name === 'test') return testProvider;
-  // 'clover': added when Clover is linked.
+  if (name === 'clover') {
+    const key = Deno.env.get('CLOVER_PRIVATE_TOKEN');
+    return key ? cloverProvider(key) : null;
+  }
   return null;
 }
 
@@ -142,6 +235,7 @@ Deno.serve(async (req) => {
       orderId: order_id,
       locationId: String(begin.location_id),
       email: begin.email ?? null,
+      clientIp: (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || null,
     });
   } catch (e) {
     // No clear answer from the card company: it may or may not have gone

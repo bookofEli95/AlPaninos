@@ -4,6 +4,7 @@ import { useImperativeHandle, useState, type Ref } from "react";
 import { Check, CreditCard, FileText, FlaskConical, Store } from "lucide-react";
 import { money } from "@/lib/format";
 import { TIP_PERCENTS, tipAmount, type PayMethod, type PaymentProvider, type TipChoice } from "@/lib/payments";
+import CloverCardBox from "./clover-card-box";
 
 // The card boxes. Whatever the card company is, it hands back a one-time
 // token for the card (the card number itself never reaches us), or says
@@ -50,6 +51,7 @@ function TestCardBox({ ref }: { ref?: Ref<CardBoxHandle> }) {
 
 export function CardBox({ provider, ref }: { provider: PaymentProvider; ref?: Ref<CardBoxHandle> }) {
   if (provider === "test") return <TestCardBox ref={ref} />;
+  if (provider === "clover") return <CloverCardBox ref={ref} />;
   return null;
 }
 

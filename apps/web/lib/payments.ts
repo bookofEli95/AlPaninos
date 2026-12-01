@@ -7,15 +7,21 @@ import { round2 } from "./cart";
 // Paying online by card (the online_payments migration and the pay-order
 // Edge Function). Card payments show at checkout only when both are on:
 //   - the website's card company: NEXT_PUBLIC_PAYMENTS_PROVIDER
-//     ("test" for pretend payments while testing; "clover" once linked)
+//     "test"   -- pretend payments while testing
+//     "clover" -- Clover's card boxes; also needs the Clover public token
+//                 (NEXT_PUBLIC_CLOVER_PUBLIC_KEY) and merchant ID
+//                 (NEXT_PUBLIC_CLOVER_MERCHANT_ID)
 //   - the store's own switch: locations.online_payments
 // Otherwise it's pay at the store (or, for catering, by invoice), as before.
 
-export type PaymentProvider = "test";
+export type PaymentProvider = "test" | "clover";
 export type PayMethod = "online" | "in_store" | "invoice";
 
 export function paymentProvider(): PaymentProvider | null {
-  return process.env.NEXT_PUBLIC_PAYMENTS_PROVIDER === "test" ? "test" : null;
+  const name = process.env.NEXT_PUBLIC_PAYMENTS_PROVIDER;
+  if (name === "test") return "test";
+  if (name === "clover" && process.env.NEXT_PUBLIC_CLOVER_PUBLIC_KEY) return "clover";
+  return null;
 }
 
 // Whether this store takes cards online. Read on its own, so a database

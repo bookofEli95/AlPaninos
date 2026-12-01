@@ -196,10 +196,12 @@ export default function Checkout({
   }, [isCatering, pickedSlot, cateringDays, hours, c.mode, totals.itemCount, rush, now, asapAvailable, orderDays]);
 
   // ---- paying --------------------------------------------------------------
-  // By card now (where the store takes it), or at the store -- catering:
-  // by card now, or by invoice after we call. A tip only with a card.
+  // By card now (where the store takes it), or at the store. Catering: at
+  // pickup / delivery, or by invoice -- not by card, since the store calls
+  // to confirm first and the total can change on that call. A tip only
+  // with a card.
   const provider = paymentProvider();
-  const onlineOn = useOnlinePayments(c.storeId);
+  const onlineOn = useOnlinePayments(isCatering ? null : c.storeId);
   const otherWay: PayMethod = isCatering ? "invoice" : "in_store";
   const payMethods: PayMethod[] = onlineOn ? ["online", otherWay] : isCatering ? ["in_store", "invoice"] : [otherWay];
   const [pickedMethod, setPickedMethod] = useState<PayMethod | null>(null);
