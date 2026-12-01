@@ -5,6 +5,7 @@
 --   * premium salads: Caesar, Berry & Goat Cheese, Al Panino's Famous Hot
 --     Potato -- coleslaw and pasta salad come off;
 --   * Pasta Alla Al: penne or rotini -- rigatoni comes off;
+--   * Build-A-Panino: no more "pick 2 meats" for the sub;
 --   * each package's description as on the insert ("Al's" stays
 --     "Al Panino's", as on the rest of the site); "The Napoleon" spelled
 --     like the insert.
@@ -37,6 +38,22 @@ WHERE o.group_id = g.id AND g.menu_item_id = mi.id
   AND ((g.name = 'Salad' AND o.name IN ('Coleslaw', 'Pasta Salad'))
     OR (g.name = 'Pasta' AND o.name = 'Rigatoni'))
   AND NOT EXISTS (SELECT 1 FROM public.order_item_modifiers m WHERE m.modifier_option_id = o.id);
+
+-- Build-A-Panino's "The Chooch meats (pick 2)" choice comes off: deleted
+-- where no order used it, otherwise just unhooked from the package (past
+-- orders keep what they picked).
+DELETE FROM public.modifier_groups g
+USING public.menu_items mi
+WHERE g.menu_item_id = mi.id AND mi.is_catering AND mi.per_person AND mi.name = 'Build-A-Panino'
+  AND g.name LIKE 'The Chooch meats%'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.order_item_modifiers m JOIN public.modifier_options o ON o.id = m.modifier_option_id
+    WHERE o.group_id = g.id
+  );
+UPDATE public.modifier_groups g SET menu_item_id = NULL
+FROM public.menu_items mi
+WHERE g.menu_item_id = mi.id AND mi.is_catering AND mi.per_person AND mi.name = 'Build-A-Panino'
+  AND g.name LIKE 'The Chooch meats%';
 
 UPDATE public.modifier_options o SET name = 'The Napoleon'
 FROM public.modifier_groups g, public.menu_items mi
