@@ -18,6 +18,13 @@
 //               card boxes. Needs CLOVER_PRIVATE_TOKEN (the private token
 //               from the Clover dashboard's Ecommerce API tokens);
 //               CLOVER_ENV=sandbox uses Clover's test system.
+//               When the store sends its orders to the Clover POS
+//               (store_clover, CLOVER_API_TOKEN), the order is made in
+//               Clover first and the card is charged on it, so it shows
+//               paid on the POS. If Clover won't take the payment on that
+//               order (before charging anything), the card is charged on
+//               its own as before, and send-order-notification records
+//               the order in Clover as paid online.
 //
 // Answers 200 with { status } for every result a customer should read:
 //   'paid' | 'declined' (+ message) | 'unknown' (+ message) |
@@ -38,6 +45,8 @@ type ChargeResult =
   | { outcome: 'declined'; reason: string }
   | { outcome: 'unknown' };
 type Provider = { charge: (input: ChargeInput) => Promise<ChargeResult> };
+
+import { claimForClover, cloverOrderPayment, cloverStore, createCloverOrder, deleteCloverOrder, loadOrder, printCloverOrder, saveCloverOrder } from '../_shared/clover-orders.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -95,61 +104,157 @@ function cloverCard(source: any): string | null {
   return `${name} •••• ${last4}`;
 }
 
+// A POST to Clover's ecommerce API. Throws when there's no answer (a
+// timeout or lost connection): then it may or may not have gone through.
+async function cloverPost(privateToken: string, path: string, body: Record<string, unknown>, orderId: string, clientIp: string | null) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+  try {
+    const res = await fetch(`${CLOVER_API}${path}`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${privateToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        // Clover's own retry key is the order: however often this is
+        // asked, Clover charges the order once.
+        'idempotency-key': orderId,
+        ...(clientIp ? { 'x-forwarded-for': clientIp } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const cloverCode = (body: any) => String(body?.error?.declineCode ?? body?.error?.code ?? body?.code ?? '');
+
+// The card charged on its own (no Clover order): what every card order did
+// before the POS link, and still the way when that can't be used.
+async function chargeAlone(privateToken: string, { amountCents, token, orderId, clientIp }: ChargeInput): Promise<ChargeResult> {
+  const res = await cloverPost(
+    privateToken,
+    '/v1/charges',
+    {
+      amount: amountCents,
+      currency: 'cad',
+      source: token,
+      capture: true,
+      ecomind: 'ecom',
+      // The order number the store screen shows (#ABCD1234).
+      external_reference_id: `AP${orderId.slice(0, 8).toUpperCase()}`,
+    },
+    orderId,
+    clientIp
+  );
+  const body = res.body;
+  if (res.ok) {
+    if (body?.paid === true || body?.status === 'succeeded') {
+      return { outcome: 'approved', ref: String(body.id ?? ''), card: cloverCard(body.source) };
+    }
+    console.error('Clover answered without a payment:', res.status, JSON.stringify(body?.status ?? null));
+    return { outcome: 'unknown' };
+  }
+  const code = cloverCode(body);
+  console.error('Clover charge not approved:', res.status, code, String(body?.error?.message ?? body?.message ?? ''));
+  // The card was declined.
+  if (res.status === 402) return { outcome: 'declined', reason: cloverReason(code) };
+  // Clover's own trouble, or busy with this same order: it may have gone
+  // through, so the store checks.
+  if (res.status >= 500 || res.status === 408 || res.status === 409) return { outcome: 'unknown' };
+  // The website's Clover keys aren't right: nothing was charged.
+  if (res.status === 401 || res.status === 403) return { outcome: 'declined', reason: 'not_working' };
+  // Anything else was turned down before charging (an old or used card
+  // token, too many tries): nothing was charged.
+  return { outcome: 'declined', reason: 'retry_card' };
+}
+
+// The card charged on the order in the store's Clover, so the POS shows it
+// paid. null means nothing was charged and the order isn't in Clover: then
+// it's charged on its own instead.
+async function chargeOnCloverOrder(privateToken: string, input: ChargeInput): Promise<ChargeResult | null> {
+  const store = await cloverStore(input.locationId);
+  if (!store) return null;
+  const order = await loadOrder(input.orderId);
+  if (!order || !(await claimForClover(order.id))) return null;
+  let cloverId: string;
+  try {
+    cloverId = (await createCloverOrder(store, order, { paidOnline: true })).id;
+  } catch (e) {
+    console.error('Clover order not made, charging the card on its own:', e);
+    await saveCloverOrder(order.id, null).catch(() => {});
+    return null;
+  }
+  // The order is in Clover now: from here it's kept (paid, or not sure) or
+  // taken back out before anything else happens.
+  const takeOut = async () => {
+    try {
+      await deleteCloverOrder(store, cloverId);
+      await saveCloverOrder(order.id, null);
+    } catch (e) {
+      // Left in Clover: keep its id so it isn't made a second time.
+      console.error("Clover order couldn't be taken back out:", e);
+      await saveCloverOrder(order.id, cloverId).catch(() => {});
+    }
+  };
+  let res;
+  try {
+    res = await cloverPost(
+      privateToken,
+      `/v1/orders/${cloverId}/pay`,
+      {
+        source: input.token,
+        tip_amount: Math.round(Number(order.tip_amount ?? 0) * 100),
+        ecomind: 'ecom',
+        ...(input.email ? { email: input.email } : {}),
+      },
+      input.orderId,
+      input.clientIp
+    );
+  } catch (e) {
+    console.error('No answer paying the Clover order:', e);
+    await saveCloverOrder(order.id, cloverId).catch(() => {});
+    return { outcome: 'unknown' };
+  }
+  const code = cloverCode(res.body);
+  if (res.ok) {
+    await saveCloverOrder(order.id, cloverId).catch(() => {});
+    const paid = await cloverOrderPayment(store, cloverId).catch((e) => (console.error('Clover payment check:', e), null));
+    if (!paid?.paid) {
+      console.error('Clover took the payment request but the order is not paid:', res.status, JSON.stringify(res.body?.status ?? null));
+      return { outcome: 'unknown' };
+    }
+    if (store.print && !order.is_catering) await printCloverOrder(store, cloverId).catch((e) => console.error('Clover print:', e));
+    return { outcome: 'approved', ref: String(paid.ref ?? res.body?.charge ?? res.body?.id ?? cloverId), card: paid.card ?? cloverCard(res.body?.source) };
+  }
+  console.error('Clover order payment not approved:', res.status, code, String(res.body?.error?.message ?? res.body?.message ?? ''));
+  if (res.status === 402) {
+    await takeOut();
+    return { outcome: 'declined', reason: cloverReason(code) };
+  }
+  if (res.status >= 500 || res.status === 408 || res.status === 409) {
+    await saveCloverOrder(order.id, cloverId).catch(() => {});
+    return { outcome: 'unknown' };
+  }
+  // Turned down before charging (this order can't be paid this way, e.g.
+  // the ecommerce keys are for another Clover account): out of Clover, and
+  // the card is charged on its own.
+  await takeOut();
+  return null;
+}
+
 function cloverProvider(privateToken: string): Provider {
   return {
-    charge: async ({ amountCents, token, orderId, clientIp }) => {
-      // Clover's own retry key is the order: however often this is asked,
-      // Clover charges the order once.
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 25_000);
-      let res: Response;
-      try {
-        res = await fetch(`${CLOVER_API}/v1/charges`, {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            Authorization: `Bearer ${privateToken}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'idempotency-key': orderId,
-            ...(clientIp ? { 'x-forwarded-for': clientIp } : {}),
-          },
-          body: JSON.stringify({
-            amount: amountCents,
-            currency: 'cad',
-            source: token,
-            capture: true,
-            ecomind: 'ecom',
-            // The order number the store screen shows (#ABCD1234).
-            external_reference_id: `AP${orderId.slice(0, 8).toUpperCase()}`,
-          }),
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-      // (A timeout or lost connection throws: the caller keeps the order
-      // for the store to check, since it may have gone through.)
-      const body = await res.json().catch(() => null);
-
-      if (res.ok) {
-        if (body?.paid === true || body?.status === 'succeeded') {
-          return { outcome: 'approved', ref: String(body.id ?? ''), card: cloverCard(body.source) };
-        }
-        console.error('Clover answered without a payment:', res.status, JSON.stringify(body?.status ?? null));
-        return { outcome: 'unknown' };
-      }
-      const code = String(body?.error?.declineCode ?? body?.error?.code ?? body?.code ?? '');
-      console.error('Clover charge not approved:', res.status, code, String(body?.error?.message ?? body?.message ?? ''));
-      // The card was declined.
-      if (res.status === 402) return { outcome: 'declined', reason: cloverReason(code) };
-      // Clover's own trouble, or busy with this same order: it may have gone
-      // through, so the store checks.
-      if (res.status >= 500 || res.status === 408 || res.status === 409) return { outcome: 'unknown' };
-      // The website's Clover keys aren't right: nothing was charged.
-      if (res.status === 401 || res.status === 403) return { outcome: 'declined', reason: 'not_working' };
-      // Anything else was turned down before charging (an old or used card
-      // token, too many tries): nothing was charged.
-      return { outcome: 'declined', reason: 'retry_card' };
+    charge: async (input) => {
+      const onOrder = await chargeOnCloverOrder(privateToken, input).catch((e) => {
+        // Only reached before anything was sent to be charged.
+        console.error('Clover POS link:', e);
+        return null;
+      });
+      return onOrder ?? chargeAlone(privateToken, input);
     },
   };
 }

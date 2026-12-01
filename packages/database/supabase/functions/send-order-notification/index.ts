@@ -4,7 +4,10 @@
 // store_order_emails migration) when an order comes in.
 //
 // A new order: a copy goes to the store's email (store_order_emails), as a
-// backup to the store screen -- sent once (orders.store_emailed_at).
+// backup to the store screen -- sent once (orders.store_emailed_at) -- and
+// the order goes into the store's Clover POS (store_clover; see
+// _shared/clover-orders.ts), unless the card payment already put it there.
+// An unpaid order cancelled on the store screen comes back off Clover.
 //
 // A status change tells the customer:
 //   * by push notification (Expo's push service -- free, no API key), when
@@ -22,6 +25,7 @@
 // but the order's own customer (or the store's own address).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
+import { removeFromClover, sendToClover } from '../_shared/clover-orders.ts';
 
 const PUSH_MESSAGES: Record<string, (orderType: string) => string> = {
   preparing: () => 'Your order is being prepared!',
@@ -307,8 +311,11 @@ Deno.serve(async (req) => {
     const placed = payload?.type === 'INSERT';
     const justPaid = payload?.type === 'UPDATE' && payload?.record?.payment_status === 'paid' && payload?.old_record?.payment_status !== 'paid';
     if (placed || justPaid) {
-      const store = await emailStore(supabase, order);
-      return new Response(JSON.stringify({ store }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const [store, clover] = await Promise.all([
+        emailStore(supabase, order).catch((e) => (console.error('Store email:', e), 'failed')),
+        sendToClover(order.id).catch((e) => (console.error('Clover:', e), 'failed')),
+      ]);
+      return new Response(JSON.stringify({ store, clover }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
 
     // A late call for a status the order has already moved past.
@@ -317,6 +324,14 @@ Deno.serve(async (req) => {
     }
 
     const results: Record<string, unknown> = {};
+
+    // ---- Cancelled: off the Clover POS, if it wasn't paid -------------------
+    if (order.status === 'cancelled') {
+      results.clover = await removeFromClover(order.id).catch((e) => (console.error('Clover:', e), 'failed'));
+    } else if (order.status !== 'completed' && !order.clover_order_id) {
+      // Not in Clover yet (it couldn't be reached when the order came in).
+      results.clover = await sendToClover(order.id, { print: false }).catch((e) => (console.error('Clover:', e), 'failed'));
+    }
 
     // ---- Push ---------------------------------------------------------------
     const pushMessage = PUSH_MESSAGES[order.status];
