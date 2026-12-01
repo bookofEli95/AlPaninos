@@ -2,9 +2,11 @@
 -- 2026-01), at every store. Online prices were about 20% over the printed
 -- menu; now they're the same. Only items on both the website and the
 -- printed menu change (matched by the website's exact names, e.g.
--- "Diamond Jims" = Diamond Jim's, "NONOS with Gyro" = Robert Degyro);
--- drinks, combos, desserts and anything else not on the printed menu keep
--- their prices. Catering isn't touched (see catering_insert_menu).
+-- "Diamond Jims" = Diamond Jim's, "NONOS with Gyro" = Robert Degyro), plus
+-- drinks at the store's $2.00 and the combos at the printed menu's (Al's
+-- Combo $5 = Fries & Pop, Mr. Panino Combo $8 = Special Fries & Pop).
+-- Desserts and anything else not on the printed menu keep their prices.
+-- Catering isn't touched (see catering_insert_menu).
 
 UPDATE public.menu_items AS mi SET base_price = p.price
 FROM (VALUES
@@ -55,6 +57,16 @@ FROM (VALUES
   ('The Paisano', 18.00),
   ('The Rothstein', 18.00),
   ('VIRGIN MARY', 14.00)
+) AS p(name, price)
+WHERE NOT mi.is_catering AND mi.name = p.name;
+
+-- Drinks: $2.00, as in the store. Combos: as on the printed menu.
+UPDATE public.menu_items AS mi SET base_price = p.price
+FROM (VALUES
+  ('Brio', 2.00), ('Coke', 2.00), ('Coke Zero', 2.00), ('Diet Coke', 2.00), ('Diet Pepsi', 2.00),
+  ('Dr Pepper', 2.00), ('Gingerale', 2.00), ('Iced Tea', 2.00), ('Pepsi', 2.00), ('Root Beer', 2.00),
+  ('Sprite', 2.00), ('Water', 2.00),
+  ('Fries & Pop', 5.00), ('Special Fries & Pop', 8.00)
 ) AS p(name, price)
 WHERE NOT mi.is_catering AND mi.name = p.name;
 
