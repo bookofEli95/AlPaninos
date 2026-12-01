@@ -16,7 +16,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   alternates: { canonical: "/catering" },
   title: "Catering",
-  description: `Al Panino's catering in St. Thomas and London, Ontario. Six spreads from $18.50 a person: sandwich luncheons, build-your-own paninos, tacos, pasta, Texas BBQ and Greek. No minimum, order by 6 PM for tomorrow, free delivery within ${CATERING_MAX_DELIVERY_KM} km.`,
+  description: `Al Panino's catering in St. Thomas and London, Ontario. Six spreads from $19 a person: sandwich luncheons, build-your-own paninos, tacos, pasta, Texas BBQ and Greek. No minimum, order by 6 PM for tomorrow, free delivery within ${CATERING_MAX_DELIVERY_KM} km.`,
 };
 
 const STEPS = [
@@ -146,7 +146,7 @@ export default async function CateringPage({ searchParams }: PageProps<"/caterin
                     <ApBadge className="size-14 shrink-0 -rotate-6" />
                     <div>
                       <p className="font-display text-2xl font-extrabold">Our catering menu</p>
-                      <p className="mt-1 text-[15px] leading-6 text-stone-300">Every package, price and add-on on one page. Print it or pass it around the office.</p>
+                      <p className="mt-1 text-[15px] leading-6 text-stone-300">Every package, price and add-on. Print it or pass it around the office.</p>
                     </div>
                   </div>
                   <a
