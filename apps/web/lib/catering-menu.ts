@@ -94,18 +94,3 @@ export async function getCateringPackages(storeIds: string[]): Promise<CateringP
       })),
   }));
 }
-
-// The regular menu's descriptions by name, for the sandwiches Al picks
-// from ("Virgin Mary (vegetarian)" matches "Virgin Mary").
-export async function getSandwichDescriptions(storeId: string, names: string[]): Promise<Record<string, string>> {
-  if (!names.length) return {};
-  const { data } = await publicSupabase().from("menu_items").select("name, description").eq("location_id", storeId).eq("is_catering", false);
-  const byName = new Map((data ?? []).map((m) => [String(m.name).trim().toLowerCase(), (m.description as string | null) ?? ""]));
-  const out: Record<string, string> = {};
-  for (const name of names) {
-    const plain = name.replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase();
-    const found = byName.get(name.trim().toLowerCase()) ?? byName.get(plain);
-    if (found) out[name] = found;
-  }
-  return out;
-}

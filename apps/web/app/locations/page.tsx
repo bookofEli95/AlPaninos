@@ -3,8 +3,9 @@ import Link from "next/link";
 import { Clock, MapPin, Navigation, Phone } from "lucide-react";
 import PageBanner from "@/components/page-banner";
 import StoreStatus from "@/components/store-status";
+import ComingSoon from "@/components/coming-soon";
 import { getStores } from "@/lib/menu";
-import { LAUNCH, everydayModes, takesOnlineOrders } from "@/lib/launch";
+import { LAUNCH, everydayModes, isComingSoon, takesOnlineOrders } from "@/lib/launch";
 import { weekSummary } from "@/lib/hours";
 import { restaurantJsonLd } from "@/lib/seo";
 
@@ -17,12 +18,13 @@ export const metadata: Metadata = {
 };
 
 // Every store: where it is, when it's open (live), how to call, directions,
-// a map, and Order Here.
+// a map, and Order Here. A store that isn't open yet shows just its map,
+// its name and COMING SOON.
 export default async function LocationsPage() {
   const stores = await getStores();
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(stores)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(stores.filter((s) => !isComingSoon(s)))) }} />
       <PageBanner crumb="Locations" eyebrow="Find us" title="Locations & Hours" intro={`Pressed fresh in St. Thomas and London, Ontario. Order ahead for ${everydayModes}, or drop in.`} />
       <div className="bg-cream">
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-2">
@@ -32,9 +34,21 @@ export default async function LocationsPage() {
               s.latitude != null && s.longitude != null
                 ? `https://maps.google.com/maps?q=${s.latitude},${s.longitude}&z=15&output=embed`
                 : `https://maps.google.com/maps?q=${query}&z=15&output=embed`;
+            const map = <iframe title={`Map of Al Panino's ${s.name}`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="aspect-[16/9] w-full border-0 bg-cream-deep" />;
+            if (isComingSoon(s)) {
+              return (
+                <article key={s.id} id={s.id} className="flex scroll-mt-28 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
+                  {map}
+                  <div className="flex flex-1 flex-col items-center justify-center gap-5 p-8 text-center sm:p-10">
+                    <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{s.name}</h2>
+                    <ComingSoon />
+                  </div>
+                </article>
+              );
+            }
             return (
               <article key={s.id} id={s.id} className="scroll-mt-28 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
-                <iframe title={`Map of Al Panino's ${s.name}`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="aspect-[16/9] w-full border-0 bg-cream-deep" />
+                {map}
                 <div className="grid gap-6 p-6 sm:grid-cols-[1fr_auto] sm:p-8">
                   <div>
                     <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink">{s.name}</h2>

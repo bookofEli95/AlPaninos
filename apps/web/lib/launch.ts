@@ -12,13 +12,19 @@ export const LAUNCH = {
   orderingStores: ["London"] as string[] | null,
   // Text-message order updates (needs a texting service such as Twilio).
   textUpdates: false,
-  // The catering package to download, once it's in public/ (for example
-  // "/media/al-paninos-catering.pdf").
-  cateringPackage: null as string | null,
+  // Stores that aren't open yet: their cards show only the name, the map
+  // and COMING SOON -- no hours, address, phone or buttons. (Start of the
+  // name, like orderingStores.)
+  comingSoon: ["St. Thomas"] as string[],
+  // The catering menu to download (a file in public/), or null for none.
+  cateringPackage: "/media/al-paninos-catering-menu.pdf" as string | null,
 };
 
 export const takesOnlineOrders = (store: { name: string }) =>
   !LAUNCH.orderingStores || LAUNCH.orderingStores.some((start) => store.name.toLowerCase().startsWith(start.toLowerCase()));
+
+export const isComingSoon = (store: { name: string }) =>
+  LAUNCH.comingSoon.some((start) => store.name.toLowerCase().startsWith(start.toLowerCase()));
 
 // "pickup" or "pickup or delivery", for the site's wording.
 export const everydayModes = LAUNCH.delivery ? "pickup or delivery" : "pickup";

@@ -8,8 +8,9 @@ import ApplyDealButton, { DealList } from "@/components/ordering/apply-deal-butt
 import type { PromoRow } from "@/lib/ordering/promo";
 import OrderStart from "@/components/order-start";
 import StoreStatus from "@/components/store-status";
+import ComingSoon from "@/components/coming-soon";
 import { everydayMenu, getMenu, getPopular, getStores, pickStore } from "@/lib/menu";
-import { takesOnlineOrders } from "@/lib/launch";
+import { isComingSoon, takesOnlineOrders } from "@/lib/launch";
 import { restaurantJsonLd } from "@/lib/seo";
 import { dealCategory, dealTerms, dealValue, getDeals, type Deal } from "@/lib/deals";
 import { weekSummary } from "@/lib/hours";
@@ -42,7 +43,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(stores)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(stores.filter((s) => !isComingSoon(s)))) }} />
       {/* ---- Hero: start an order right here --------------------------- */}
       <section className="relative overflow-hidden bg-ink text-white">
         <div className="grid lg:min-h-[640px] lg:grid-cols-2">
@@ -253,58 +254,65 @@ export default async function HomePage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <SectionHeading eyebrow="Locations" title="Find your Al Panino's" action={{ href: "/locations", label: "Hours & directions" }} />
             <div className="mt-8 grid gap-5 md:grid-cols-2">
-              {stores.map((s) => (
-                <article key={s.id} className="grid gap-6 rounded-xl p-6 ring-1 ring-stone-200 sm:grid-cols-[1fr_auto] sm:p-7">
-                  <div>
+              {stores.map((s) =>
+                isComingSoon(s) ? (
+                  <article key={s.id} className="flex flex-col items-center justify-center gap-4 rounded-xl p-6 text-center ring-1 ring-stone-200 sm:p-7">
                     <h3 className="font-display text-2xl font-extrabold tracking-tight text-ink">{s.name}</h3>
-                    {!!s.address && (
-                      <p className="mt-1.5 flex items-start gap-1.5 text-[15px] text-stone-600">
-                        <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-                        {s.address}
-                      </p>
-                    )}
-                    {!!s.phone && (
-                      <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="mt-1 flex items-center gap-1.5 text-[15px] text-stone-600 hover:text-brand">
-                        <Phone className="size-4 shrink-0 text-brand" aria-hidden />
-                        {s.phone}
-                      </a>
-                    )}
-                    <div className="mt-3">
-                      <StoreStatus hours={s.hours} />
-                    </div>
-                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                      {takesOnlineOrders(s) ? (
-                        <Link
-                          href={`/menu?store=${s.id}`}
-                          className="rounded-lg bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-brand-dark"
-                        >
-                          Order Here
-                        </Link>
-                      ) : (
-                        <span className="rounded-lg bg-cream-deep px-4 py-3 text-[13px] font-extrabold uppercase tracking-wide text-stone-600">Online ordering coming soon</span>
-                      )}
+                    <ComingSoon size="sm" />
+                  </article>
+                ) : (
+                  <article key={s.id} className="grid gap-6 rounded-xl p-6 ring-1 ring-stone-200 sm:grid-cols-[1fr_auto] sm:p-7">
+                    <div>
+                      <h3 className="font-display text-2xl font-extrabold tracking-tight text-ink">{s.name}</h3>
                       {!!s.address && (
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Al Paninos ${s.address}`)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded-lg border border-stone-300 px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-ink transition-colors hover:bg-cream"
-                        >
-                          Directions
+                        <p className="mt-1.5 flex items-start gap-1.5 text-[15px] text-stone-600">
+                          <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+                          {s.address}
+                        </p>
+                      )}
+                      {!!s.phone && (
+                        <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="mt-1 flex items-center gap-1.5 text-[15px] text-stone-600 hover:text-brand">
+                          <Phone className="size-4 shrink-0 text-brand" aria-hidden />
+                          {s.phone}
                         </a>
                       )}
-                    </div>
-                  </div>
-                  <dl className="grid h-fit grid-cols-[auto_auto] gap-x-5 gap-y-1.5 rounded-lg bg-cream p-4 text-[14px]">
-                    {weekSummary(s.hours).map((row) => (
-                      <div key={row.days} className="contents">
-                        <dt className="font-semibold text-ink">{row.days}</dt>
-                        <dd className="text-stone-600 tabular-nums">{row.time}</dd>
+                      <div className="mt-3">
+                        <StoreStatus hours={s.hours} />
                       </div>
-                    ))}
-                  </dl>
-                </article>
-              ))}
+                      <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                        {takesOnlineOrders(s) ? (
+                          <Link
+                            href={`/menu?store=${s.id}`}
+                            className="rounded-lg bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-brand-dark"
+                          >
+                            Order Here
+                          </Link>
+                        ) : (
+                          <span className="rounded-lg bg-cream-deep px-4 py-3 text-[13px] font-extrabold uppercase tracking-wide text-stone-600">Online ordering coming soon</span>
+                        )}
+                        {!!s.address && (
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Al Paninos ${s.address}`)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-lg border border-stone-300 px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-ink transition-colors hover:bg-cream"
+                          >
+                            Directions
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <dl className="grid h-fit grid-cols-[auto_auto] gap-x-5 gap-y-1.5 rounded-lg bg-cream p-4 text-[14px]">
+                      {weekSummary(s.hours).map((row) => (
+                        <div key={row.days} className="contents">
+                          <dt className="font-semibold text-ink">{row.days}</dt>
+                          <dd className="text-stone-600 tabular-nums">{row.time}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </article>
+                )
+              )}
             </div>
           </div>
         </section>
