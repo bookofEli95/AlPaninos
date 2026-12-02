@@ -111,11 +111,11 @@ export default function PaymentBlock({
       onClick={onClick}
       aria-pressed={active}
       className={`flex min-h-[52px] flex-col items-center justify-center rounded-lg px-2 py-2 text-center ring-1 transition ${
-        active ? "bg-ink text-white ring-ink" : "bg-white text-ink ring-stone-300 hover:ring-stone-500"
+        active ? "bg-brand text-white ring-brand" : "bg-white text-ink ring-stone-300 hover:ring-stone-500"
       }`}
     >
       <span className="text-[14px] font-extrabold">{label}</span>
-      {sub && <span className={`text-[12px] tabular-nums ${active ? "text-stone-300" : "text-stone-500"}`}>{sub}</span>}
+      {sub && <span className={`text-[12px] tabular-nums ${active ? "text-white/80" : "text-stone-500"}`}>{sub}</span>}
     </button>
   );
 

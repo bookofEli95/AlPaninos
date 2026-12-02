@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Car, Plus, ShoppingBag, Store, Tag, X } from "lucide-react";
 import CartLines from "./cart-lines";
+import ClearOrder from "./clear-order";
 import FoodPhoto from "@/components/food-photo";
 import { useModal } from "./use-modal";
 import { useOrdering } from "./ordering-provider";
@@ -114,6 +115,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
           <>
             <div className="min-h-0 flex-1 overflow-y-auto px-5">
               <CartLines lines={c.lines} onEdit={(line) => openItem(line.menuItemId, line.lineId)} />
+              <ClearOrder itemCount={totals.itemCount} />
 
               {suggestions.length > 0 && (
                 <section className="border-t border-stone-200 py-5">
@@ -164,6 +166,10 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                     <dd className="font-semibold tabular-nums">−{money(totals.discount)}</dd>
                   </div>
                 )}
+                <div className="flex justify-between">
+                  <dt className="text-stone-600">HST (13%)</dt>
+                  <dd className="font-semibold tabular-nums text-ink">{money(totals.tax)}</dd>
+                </div>
               </dl>
               <Link
                 href="/checkout"
@@ -172,12 +178,12 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
               >
                 <span className="text-[15px] font-extrabold uppercase tracking-wide">Checkout</span>
                 <span className="flex items-center gap-2 text-[15px] font-extrabold tabular-nums">
-                  {money(totals.discounted)}
+                  {money(totals.total)}
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </span>
               </Link>
               <p className="mt-2 text-center text-[12px] text-stone-500">
-                Tax is added at checkout. {isMember ? "This order earns" : "Earn"} {Math.floor(totals.subtotal * 10).toLocaleString("en-CA")} PaninoPoints{isMember ? "." : " with a free account."}
+                {isMember ? "This order earns" : "Earn"} {Math.floor(totals.subtotal * 10).toLocaleString("en-CA")} PaninoPoints{isMember ? "." : " with a free account."}
               </p>
             </div>
           </>

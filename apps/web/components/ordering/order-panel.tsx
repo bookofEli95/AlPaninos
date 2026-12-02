@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ShoppingBag, Tag } from "lucide-react";
 import CartLines from "./cart-lines";
+import ClearOrder from "./clear-order";
 import { useOrdering } from "./ordering-provider";
 import { cartTotals, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
@@ -34,6 +35,7 @@ export default function OrderPanel({ storeName, mode }: { storeName: string; mod
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-5">
           <CartLines lines={c.lines} compact onEdit={(line) => openItem(line.menuItemId, line.lineId)} />
+          <ClearOrder itemCount={totals.itemCount} />
         </div>
       )}
       <div className="border-t border-stone-200 p-5">
@@ -43,10 +45,24 @@ export default function OrderPanel({ storeName, mode }: { storeName: string; mod
             {totals.discount > 0 ? `${c.promo.title}: −${money(totals.discount)}` : totals.unmetReason ?? c.promo.title}
           </p>
         )}
-        <div className="flex items-center justify-between text-[15px]">
-          <span className="font-semibold text-stone-600">Subtotal</span>
-          <span className="font-extrabold tabular-nums text-ink">{money(totals.discounted)}</span>
-        </div>
+        <dl className="text-[15px]">
+          <div className="flex items-center justify-between">
+            <dt className="text-stone-600">Subtotal</dt>
+            <dd className="tabular-nums text-ink">{money(totals.discounted)}</dd>
+          </div>
+          {c.lines.length > 0 && (
+            <>
+              <div className="mt-1 flex items-center justify-between">
+                <dt className="text-stone-600">HST (13%)</dt>
+                <dd className="tabular-nums text-ink">{money(totals.tax)}</dd>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between border-t border-stone-200 pt-2.5">
+                <dt className="font-extrabold text-ink">Total</dt>
+                <dd className="font-extrabold tabular-nums text-ink">{money(totals.total)}</dd>
+              </div>
+            </>
+          )}
+        </dl>
         {c.lines.length ? (
           <Link
             href="/checkout"

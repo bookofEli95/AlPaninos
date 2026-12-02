@@ -218,7 +218,8 @@ export default function Checkout({
   const [pickedMethod, setPickedMethod] = useState<PayMethod | null>(null);
   const payMethod = pickedMethod && payMethods.includes(pickedMethod) ? pickedMethod : payMethods[0];
   const [pickedTip, setPickedTip] = useState<TipChoice | null>(null);
-  const tipChoice: TipChoice = pickedTip ?? (isCatering ? { kind: "none" } : { kind: "percent", percent: 15 });
+  // No tip unless they choose one.
+  const tipChoice: TipChoice = pickedTip ?? { kind: "none" };
   // A free order (a reward) has nothing to pay.
   const nothingToPay = c.lines.length > 0 && totals.total === 0;
   const usingCard = payMethod === "online" && !nothingToPay;
