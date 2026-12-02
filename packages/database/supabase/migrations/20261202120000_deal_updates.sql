@@ -1,5 +1,6 @@
 -- Deal changes (Dec 2):
---   * 25% off The Mob is now 15% off, code 15MOB (was 25MOB);
+--   * 25% off The Mob is now 15% off, code 15MOB (was 25MOB), at every
+--     store (it was set for the first store only);
 --   * $7 off is now for orders of $80 or more, code FEAST80 (was FEAST40);
 --   * Mix & Match (MOBDUO): instead of 20% off 2+ Mob sandwiches or wraps,
 --     2 Mob sandwiches or wraps get 2 drinks free (any drink, water too --
@@ -461,6 +462,9 @@ SET code = '15MOB',
     title = replace(title, '25%', '15%'),
     description = replace(replace(description, '25%', '15%'), '25MOB', '15MOB')
 WHERE code = '25MOB' AND user_id IS NULL;
+
+UPDATE public.promotions SET location_id = NULL
+WHERE code = '15MOB' AND user_id IS NULL;
 
 UPDATE public.promotions
 SET code = 'FEAST80',
