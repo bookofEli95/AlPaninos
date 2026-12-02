@@ -187,7 +187,8 @@ export default function DealsScreen() {
     // else a main -- a sandwich or a wrap -- for a whole-order deal.
     const candidatesFor = (promo: any): any[] => {
       let pool: any[] = [];
-      const categoryNames = [...(promo.category_names ?? []), promo.category_name].filter(Boolean);
+      // A "buy 2, get 2 free" deal shows what you buy (the sandwiches).
+      const categoryNames = (promo.unlock_category_names?.length ? promo.unlock_category_names : [...(promo.category_names ?? []), promo.category_name]).filter(Boolean);
       if (categoryNames.length) pool = inCategories(categoryNames);
       if (!pool.length && promo.category_id) pool = dishes.filter((m) => m.menu_categories?.id === promo.category_id);
       if (pool.length && promo.item_name_patterns?.length) {
@@ -376,7 +377,11 @@ export default function DealsScreen() {
     const target = locationId;
     if (!target) return;
     setTimeout(async () => {
-      const ids = await resolvePromoCategoryIds(applied, target);
+      // "Buy 2, get 2 free" starts at what unlocks it (The Mob), not the
+      // free part (Drinks).
+      const ids = applied.unlockCategoryNames?.length
+        ? await resolvePromoCategoryIds({ ...applied, categoryId: null, categoryName: null, categoryNames: applied.unlockCategoryNames.slice(0, 1) }, target)
+        : await resolvePromoCategoryIds(applied, target);
       if (ids?.length === 1) {
         const { data: cats } = await (supabase as any).from('menu_categories').select('id, name').in('id', ids);
         const category = (cats ?? [])[0];

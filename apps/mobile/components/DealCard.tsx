@@ -26,6 +26,10 @@ export function dealValue(promo: any): { big: string; small: string } {
   const pct = Number(promo.discount_percent) || 0;
   const amount = Number(promo.amount_off) || 0;
   const scoped = !!(promo.category_name || promo.category_id || promo.category_names?.length);
+  // "Buy 2, get 2 free": FREE / 2 DRINKS.
+  if (pct >= 100 && promo.unlock_item_count && promo.max_discounted_items) {
+    return { big: 'FREE', small: `${promo.max_discounted_items} ${String(promo.category_names?.[0] ?? 'items').toUpperCase()}` };
+  }
   if (pct >= 100) return { big: 'FREE', small: scoped ? 'ITEM' : 'ORDER' };
   if (pct > 0) return { big: `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%`, small: 'OFF' };
   if (amount > 0) return { big: `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`, small: 'OFF' };

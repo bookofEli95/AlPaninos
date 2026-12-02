@@ -58,6 +58,8 @@ export function appliedPromoFromRow(row: any): AppliedPromo {
     minItemCount: row.min_item_count != null ? Number(row.min_item_count) : null,
     maxDiscountedItems: row.max_discounted_items != null ? Number(row.max_discounted_items) : null,
     orderType: row.order_type ?? null,
+    unlockCategoryNames: row.unlock_category_names?.length ? row.unlock_category_names : null,
+    unlockItemCount: row.unlock_item_count != null ? Number(row.unlock_item_count) : null,
   };
 }
 
@@ -102,7 +104,7 @@ export function evaluatePromo(
   items: { menuItemId: string; totalPrice: number; quantity: number; promoCode?: string }[],
   promo: AppliedPromo,
   categoryIds: string[] | null,
-  menuItemInfoMap: Record<string, { categoryId: string; name: string }>,
+  menuItemInfoMap: Record<string, { categoryId: string; name: string; categoryName?: string }>,
   orderType: 'pickup' | 'delivery'
 ): PromoEvaluation {
   if (promo.orderType && promo.orderType !== orderType) {
@@ -112,6 +114,22 @@ export function evaluatePromo(
   // Free reward lines (wheel/points prizes) are already $0 and shouldn't
   // count toward "buy 2" -- a free sandwich plus one paid one isn't two.
   const paidItems = items.filter((item) => !item.promoCode);
+
+  // "Buy 2, get 2 free": first, enough items from the categories that
+  // unlock it (place_order() checks the same).
+  const unlockNeeded = promo.unlockItemCount ?? 0;
+  if (unlockNeeded > 0) {
+    const unlockNames = promo.unlockCategoryNames ?? [];
+    const wanted = unlockNames.map((n) => n.trim().toLowerCase());
+    const have = paidItems
+      .filter((item) => wanted.includes((menuItemInfoMap[item.menuItemId]?.categoryName ?? '').trim().toLowerCase()))
+      .reduce((sum, item) => sum + item.quantity, 0);
+    if (have < unlockNeeded) {
+      const missing = unlockNeeded - have;
+      return { discount: 0, unmetReason: `Add ${missing} more from ${unlockNames.join(' or ')} to unlock this deal.` };
+    }
+  }
+
   const eligibleItems = paidItems.filter((item) => {
     const info = menuItemInfoMap[item.menuItemId];
     if (categoryIds && !(info && categoryIds.includes(info.categoryId))) return false;
@@ -145,6 +163,11 @@ export function evaluatePromo(
     return { discount: 0, unmetReason: `Add ${money(promo.minOrderAmount - cartSubtotal)} more to unlock this deal.` };
   }
   if (eligibleSubtotal <= 0) {
+    // Free items ("2 free drinks"): what to add.
+    const free = (promo.discountPercent ?? 0) >= 100 && promo.maxDiscountedItems ? promo.maxDiscountedItems : 0;
+    if (free) {
+      return { discount: 0, unmetReason: `Add ${free} item${free === 1 ? '' : 's'}${fromScope}. ${free === 1 ? "It's" : "They're"} free with this deal.` };
+    }
     return {
       discount: 0,
       unmetReason: categoryIds ? `Add an item${fromScope} to use this deal.` : 'Add items to your cart to use this deal.',
@@ -169,6 +192,7 @@ export function describePromoRequirements(row: any): string[] {
   if (row.order_type === 'delivery') tags.push('Delivery only');
   if (row.min_order_amount != null) tags.push(`Min. ${money(Number(row.min_order_amount))}`);
   if (row.min_item_count != null) tags.push(`Buy ${row.min_item_count}+`);
+  if (row.unlock_item_count) tags.push(`Buy ${row.unlock_item_count}+`);
   if (row.max_discounted_items === 1) tags.push('1 item');
   return tags;
 }

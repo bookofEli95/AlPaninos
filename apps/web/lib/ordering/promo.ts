@@ -19,6 +19,11 @@ export type AppliedPromo = {
   orderType: "pickup" | "delivery" | null;
   locationId: string | null;
   singleUse: boolean;
+  // "Buy 2, get 2 free": the order also needs unlockItemCount items from
+  // these categories (2 Mob sandwiches or wraps for 2 free drinks). Not
+  // there on a deal saved before these existed.
+  unlockCategoryNames?: string[];
+  unlockItemCount?: number | null;
 };
 
 export type PromoRow = {
@@ -41,6 +46,8 @@ export type PromoRow = {
   expires_at?: string | null;
   user_id?: string | null;
   is_active?: boolean;
+  unlock_category_names?: string[] | null;
+  unlock_item_count?: number | null;
 };
 
 const num = (v: unknown) => (v != null && v !== "" ? Number(v) : null);
@@ -61,6 +68,8 @@ export function appliedPromoFromRow(row: PromoRow): AppliedPromo {
     orderType: row.order_type ?? null,
     locationId: row.location_id ?? null,
     singleUse: row.single_use !== false,
+    unlockCategoryNames: row.unlock_category_names ?? [],
+    unlockItemCount: row.unlock_item_count != null ? Number(row.unlock_item_count) : null,
   };
 }
 
@@ -82,6 +91,17 @@ export function evaluatePromo(
   }
   if (promo.orderType && promo.orderType !== orderType) {
     return { discount: 0, unmetReason: `This deal is for ${promo.orderType} orders only. Switch to ${promo.orderType} to use it.` };
+  }
+  // "Buy 2, get 2 free": first, enough items from the categories that
+  // unlock it.
+  const unlockNeeded = promo.unlockItemCount ?? 0;
+  if (unlockNeeded > 0) {
+    const unlockNames = promo.unlockCategoryNames ?? [];
+    const have = lines.filter((l) => unlockNames.some((n) => same(n, l.categoryName))).reduce((sum, l) => sum + l.quantity, 0);
+    if (have < unlockNeeded) {
+      const missing = unlockNeeded - have;
+      return { discount: 0, unmetReason: `Add ${missing} more from ${unlockNames.join(" or ")} to unlock this deal.` };
+    }
   }
   const scoped = !!promo.categoryId || promo.categoryNames.length > 0;
   const eligible = lines.filter((line) => {
@@ -106,6 +126,9 @@ export function evaluatePromo(
     return { discount: 0, unmetReason: `Add ${money(promo.minOrderAmount - subtotal)} more to unlock this deal.` };
   }
   if (eligibleSubtotal <= 0) {
+    // Free items ("2 free drinks"): what to add.
+    const free = (promo.discountPercent ?? 0) >= 100 && promo.maxDiscountedItems ? promo.maxDiscountedItems : 0;
+    if (free) return { discount: 0, unmetReason: `Add ${free} item${free === 1 ? "" : "s"}${fromScope}. ${free === 1 ? "It's" : "They're"} free with this deal.` };
     return { discount: 0, unmetReason: scoped ? `Add an item${fromScope} to use this deal.` : "Add items to your order to use this deal." };
   }
   let discount = promo.amountOff != null ? Math.min(promo.amountOff, eligibleSubtotal) : eligibleSubtotal * ((promo.discountPercent ?? 0) / 100);
@@ -114,8 +137,9 @@ export function evaluatePromo(
   return { discount: Math.round(Number((discount * 100).toFixed(4))) / 100, unmetReason: null };
 }
 
-// "25% OFF", "$3 OFF".
-export function promoValue(p: { discountPercent: number | null; amountOff: number | null }): string {
+// "25% OFF", "$3 OFF", "2 FREE".
+export function promoValue(p: { discountPercent: number | null; amountOff: number | null; maxDiscountedItems?: number | null }): string {
+  if (Number(p.discountPercent) >= 100) return p.maxDiscountedItems ? `${p.maxDiscountedItems} FREE` : "FREE";
   if (p.discountPercent) return `${Number(p.discountPercent)}% OFF`;
   if (p.amountOff) return `$${Number(p.amountOff) % 1 ? Number(p.amountOff).toFixed(2) : Number(p.amountOff)} OFF`;
   return "DEAL";

@@ -2,8 +2,9 @@ import "server-only";
 import { publicSupabase } from "./supabase";
 
 // Store-wide deals (promotions): what the website advertises. Personal
-// prizes (a user_id), free-item rewards (100% off) and expired deals are
-// left out -- the same rules as the app's Deals tab.
+// prizes (a user_id), free-item rewards (100% off, picked in the app) and
+// expired deals are left out -- the same rules as the app's Deals tab. A
+// "buy 2, get 2 free" deal (unlock_item_count) is 100% off and shown.
 export type Deal = {
   id: string;
   location_id: string | null;
@@ -21,7 +22,13 @@ export type Deal = {
   user_id?: string | null;
   // One use per customer (the default) unless false.
   single_use?: boolean | null;
+  max_discounted_items?: number | null;
+  // "Buy 2, get 2 free": what the order needs first (lib/ordering/promo.ts).
+  unlock_category_names?: string[] | null;
+  unlock_item_count?: number | null;
 };
+
+const unlocks = (deal: Deal) => (Number(deal.unlock_item_count) || 0) > 0;
 
 export async function getDeals(storeId: string | null): Promise<Deal[]> {
   let query = publicSupabase().from("promotions").select("*").eq("is_active", true).is("user_id", null);
@@ -30,7 +37,7 @@ export async function getDeals(storeId: string | null): Promise<Deal[]> {
   if (error) throw error;
   const now = Date.now();
   return ((data ?? []) as Deal[])
-    .filter((d) => Number(d.discount_percent) < 100)
+    .filter((d) => Number(d.discount_percent) < 100 || unlocks(d))
     .filter((d) => !d.expires_at || new Date(d.expires_at).getTime() > now)
     .sort(
       (a, b) =>
@@ -39,10 +46,11 @@ export async function getDeals(storeId: string | null): Promise<Deal[]> {
     );
 }
 
-// The big number on a deal: "25% OFF", "$3 OFF", or "DEAL".
+// The big number on a deal: "25% OFF", "$3 OFF", "2 FREE", or "DEAL".
 export function dealValue(deal: Deal): string {
   const pct = Number(deal.discount_percent) || 0;
   const amount = Number(deal.amount_off) || 0;
+  if (pct >= 100) return deal.max_discounted_items ? `${deal.max_discounted_items} FREE` : "FREE";
   if (pct > 0) return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% OFF`;
   if (amount > 0) return `$${Number.isInteger(amount) ? amount : amount.toFixed(2)} OFF`;
   return "DEAL";
@@ -54,6 +62,7 @@ export function dealTerms(deal: Deal): string[] {
   const terms: string[] = [];
   if (deal.order_type === "pickup") terms.push("Pickup orders");
   if (deal.order_type === "delivery") terms.push("Delivery orders");
+  if (unlocks(deal)) terms.push(`With ${deal.unlock_item_count} from ${(deal.unlock_category_names ?? []).join(" or ")}`);
   const min = Number(deal.min_item_count) || 0;
   if (min >= 2) terms.push(`When you get ${min} or more`);
   if (Number(deal.min_order_amount) > 0) terms.push(`Orders over $${Number(deal.min_order_amount).toFixed(0)}`);
@@ -64,7 +73,8 @@ export function dealTerms(deal: Deal): string[] {
   return terms;
 }
 
-// Which part of the menu a deal is on, if it's on one ("The Mob").
+// Which part of the menu a deal is on, if it's on one ("The Mob") -- for
+// "buy 2, get 2 free", where to start (the sandwiches, not the drinks).
 export function dealCategory(deal: Deal): string | null {
-  return deal.category_names?.[0] ?? deal.category_name ?? null;
+  return deal.unlock_category_names?.[0] ?? deal.category_names?.[0] ?? deal.category_name ?? null;
 }

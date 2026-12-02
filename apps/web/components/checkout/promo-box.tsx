@@ -39,8 +39,13 @@ export default function PromoBox({
       .or(`location_id.eq.${c.storeId},location_id.is.null`)
       .then(({ data }) => {
         if (cancelled || !data) return;
-        // Free-item rewards are claimed in the app (they need an item picked).
-        setOffers((data as PromoRow[]).filter((p) => Number(p.discount_percent ?? 0) < 100 && (!p.expires_at || Date.parse(p.expires_at) > Date.now())));
+        // Free-item rewards are claimed in the app (they need an item picked);
+        // "buy 2, get 2 free" deals are shown.
+        setOffers(
+          (data as PromoRow[]).filter(
+            (p) => (Number(p.discount_percent ?? 0) < 100 || Number(p.unlock_item_count) > 0) && (!p.expires_at || Date.parse(p.expires_at) > Date.now())
+          )
+        );
       });
     return () => {
       cancelled = true;
@@ -74,7 +79,7 @@ export default function PromoBox({
         row = (friend as PromoRow) ?? null;
       }
       if (!row) throw new Error("That code doesn't exist or is no longer active.");
-      if (Number(row.discount_percent ?? 0) >= 100) throw new Error("That's a free-item reward. Claim it in the Al Panino's app.");
+      if (Number(row.discount_percent ?? 0) >= 100 && !(Number(row.unlock_item_count) > 0)) throw new Error("That's a free-item reward. Claim it in the Al Panino's app.");
       await apply(row);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't apply that code.");

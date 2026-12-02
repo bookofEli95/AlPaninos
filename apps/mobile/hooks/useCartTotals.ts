@@ -6,16 +6,18 @@ import { usePromoStore } from '../store/promoStore';
 import { useLocationDetails } from './useLocationDetails';
 import { evaluatePromo, hasCategoryScope, resolvePromoCategoryIds } from '../lib/promoEligibility';
 
-export type MenuItemInfoMap = Record<string, { categoryId: string; name: string }>;
+export type MenuItemInfoMap = Record<string, { categoryId: string; name: string; categoryName?: string }>;
 
 export const menuItemInfoKey = (locationId: string | null) => ['menuItemInfo', locationId] as const;
 
 // Each item's category and name at a store -- what a category-scoped promo
 // ("25% off The Mob") needs to price the cart.
 export async function fetchMenuItemInfo(locationId: string): Promise<MenuItemInfoMap> {
-  const { data, error } = await supabase.from('menu_items').select('id, category_id, name').eq('location_id', locationId);
+  const { data, error } = await supabase.from('menu_items').select('id, category_id, name, menu_categories(name)').eq('location_id', locationId);
   if (error) throw error;
-  return Object.fromEntries((data || []).map((m: any) => [m.id, { categoryId: m.category_id, name: m.name }]));
+  return Object.fromEntries(
+    (data || []).map((m: any) => [m.id, { categoryId: m.category_id, name: m.name, categoryName: m.menu_categories?.name ?? undefined }])
+  );
 }
 
 // The cart's money, worked out once for everywhere that shows it -- the
@@ -28,11 +30,13 @@ export function useCartTotals() {
   const orderType = useCartStore((state) => state.orderType);
   const { appliedPromo, setAppliedPromo } = usePromoStore();
   const scoped = !!appliedPromo && hasCategoryScope(appliedPromo);
+  // A "buy 2, get 2 free" deal needs each item's category too.
+  const unlocks = !!appliedPromo?.unlockItemCount;
 
   const { data: menuItemInfoMap } = useQuery({
     queryKey: menuItemInfoKey(locationId),
     queryFn: () => fetchMenuItemInfo(locationId!),
-    enabled: scoped && !!locationId,
+    enabled: (scoped || unlocks) && !!locationId,
     staleTime: 5 * 60000,
   });
 
@@ -57,7 +61,7 @@ export function useCartTotals() {
 
   // Still working out which categories the promo covers here -- priced at
   // $0 with no "unmet" message rather than briefly flashing a wrong one.
-  const promoPending = scoped && (appliedPromo!.resolvedForLocationId !== locationId || !menuItemInfoMap);
+  const promoPending = (scoped && appliedPromo!.resolvedForLocationId !== locationId) || ((scoped || unlocks) && !menuItemInfoMap);
 
   // Live, Domino's-style: every rule (minimum order, buy-2, pickup-only) is
   // re-checked on every cart/order-type change.

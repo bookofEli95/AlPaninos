@@ -75,6 +75,8 @@ export default function PromoCoupon({
     category_id: promo.categoryId,
     category_name: promo.categoryName,
     category_names: promo.categoryNames,
+    max_discounted_items: promo.maxDiscountedItems,
+    unlock_item_count: promo.unlockItemCount,
   });
   const unlocked = saved > 0;
 

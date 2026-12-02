@@ -24,6 +24,11 @@ export type AppliedPromo = {
   // off ONE Mob sandwich"). Null = every qualifying item.
   maxDiscountedItems: number | null;
   orderType: 'pickup' | 'delivery' | null;
+  // "Buy 2, get 2 free" (the deal_updates migration): the cart also needs
+  // unlockItemCount items from these categories -- 2 Mob sandwiches or
+  // wraps for 2 free drinks. Null = no such need.
+  unlockCategoryNames?: string[] | null;
+  unlockItemCount?: number | null;
   // The category scope above, resolved to concrete ids for one location
   // (categories are duplicated per location) -- see the cart's resolver
   // effect. Re-resolved whenever the cart's location changes.
