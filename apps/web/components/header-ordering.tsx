@@ -56,7 +56,8 @@ export function HeaderOrderNow({ className }: { className: string }) {
 export function HeaderCart() {
   const c = useCart();
   const { openCart } = useOrdering();
-  const { itemCount, discounted } = cartTotals(c);
+  // The total with HST, as on the cart's Checkout button.
+  const { itemCount, total } = cartTotals(c);
   return (
     <button
       type="button"
@@ -65,7 +66,7 @@ export function HeaderCart() {
       aria-label={`Your order, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
     >
       <ShoppingBag className="size-5" aria-hidden />
-      {itemCount > 0 && <span className="hidden text-[14px] font-extrabold tabular-nums sm:inline">{money(discounted)}</span>}
+      {itemCount > 0 && <span className="hidden text-[14px] font-extrabold tabular-nums sm:inline">{money(total)}</span>}
       {itemCount > 0 && (
         <span key={itemCount} className="absolute -right-2 -top-2 flex min-w-5 animate-[pop_0.35s_ease-out] items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-extrabold text-white ring-2 ring-white">
           {itemCount}

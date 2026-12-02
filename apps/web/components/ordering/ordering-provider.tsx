@@ -98,7 +98,8 @@ export default function OrderingProvider({ children }: { children: React.ReactNo
 function MobileOrderBar({ onOpen }: { onOpen: () => void }) {
   const c = useCart();
   const pathname = usePathname();
-  const { itemCount, discounted } = cartTotals(c);
+  // The total with HST, as on the cart's Checkout button.
+  const { itemCount, total } = cartTotals(c);
   // Not on checkout, an order's page, the store screen, or catering (its
   // form has its own order and total bar).
   if (!itemCount || ["/checkout", "/order/", "/staff", "/catering"].some((p) => pathname.startsWith(p))) return null;
@@ -116,7 +117,7 @@ function MobileOrderBar({ onOpen }: { onOpen: () => void }) {
             </span>
             View Order
           </span>
-          <span className="text-[15px] font-extrabold tabular-nums">{money(discounted)}</span>
+          <span className="text-[15px] font-extrabold tabular-nums">{money(total)}</span>
         </button>
       </div>
     </>
