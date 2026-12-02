@@ -29,6 +29,17 @@ import AddressInput from "@/components/ordering/address-input";
 type Profile = { first_name: string | null; last_name: string | null; phone: string | null; notify_email: boolean | null; notify_sms: boolean | null; panino_points: number | null };
 
 const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+// Why an order didn't go in, in words for the customer: our own errors, or
+// the database's reason for refusing it ("You've already used the code
+// ...", "We're closed right now ..." -- raised by place_order and the order
+// checks, code P0001). Anything else (a technical fault) gets null.
+function refusalReason(e: unknown): string | null {
+  if (e instanceof Error) return e.message;
+  const error = e as { code?: string; message?: string } | null;
+  return error?.code === "P0001" && error.message ? error.message : null;
+}
+
 const inputClass =
   "mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] text-ink outline-none transition placeholder:text-stone-400 focus:border-brand focus:ring-4 focus:ring-brand/10";
 const labelClass = "text-xs font-bold uppercase tracking-wide text-stone-500";
@@ -422,7 +433,7 @@ export default function Checkout({
         cart.clear();
         router.push(`/order/${placed.order_id}?placed=1`);
       } catch (e) {
-        fail(e instanceof Error ? e.message : "Something went wrong placing your order. Please try again.");
+        fail(refusalReason(e) ?? "Something went wrong placing your order. Please try again.");
       } finally {
         setPlacing(false);
       }
