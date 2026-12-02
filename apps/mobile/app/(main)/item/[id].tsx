@@ -619,15 +619,26 @@ export default function ItemDetailScreen() {
                 </View>
 
                 <Text className="text-stone-500 text-[13px] font-inter-medium">
-                  {isSingleChoice
-                    ? 'Select 1'
-                    : group.max_selections && minRequired === group.max_selections
-                    ? `${selectedInGroup.length} of ${group.max_selections} chosen`
-                    : group.allow_quantity && group.max_selections
-                    ? `${selectedInGroup.length} chosen • up to ${group.max_selections}`
-                    : group.max_selections
-                    ? `Up to ${group.max_selections}`
-                    : 'Optional'}
+                  {(() => {
+                    // A limit of tick boxes can't be more than there are: "Up
+                    // to 12" over 3 add-ons is really "any of them". (Groups
+                    // with - n + can.)
+                    const optionCount = group.modifier_options?.length ?? 0;
+                    const limit = group.allow_quantity
+                      ? group.max_selections ?? 0
+                      : Math.min(group.max_selections ?? 0, optionCount);
+                    return isSingleChoice
+                      ? 'Select 1'
+                      : limit && minRequired === limit
+                      ? `${selectedInGroup.length} of ${limit} chosen`
+                      : group.allow_quantity && limit
+                      ? `${selectedInGroup.length} chosen • up to ${limit}`
+                      : limit && limit < optionCount
+                      ? `Up to ${limit}`
+                      : minRequired > 0
+                      ? `At least ${minRequired}`
+                      : 'Optional';
+                  })()}
                 </Text>
               </View>
 

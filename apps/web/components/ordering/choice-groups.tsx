@@ -39,6 +39,10 @@ export default function ChoiceGroups({
         const min = minFor(group);
         const single = group.max_selections === 1;
         const short = picked.length < min;
+        // A limit of tick boxes can't be more than there are: "Up to 12" over
+        // 3 add-ons is really "any of them". (Groups with - n + can.)
+        const limit = group.allow_quantity ? (group.max_selections ?? 0) : Math.min(group.max_selections ?? 0, group.options.length);
+        const limits = !!limit && (group.allow_quantity || limit < group.options.length);
         return (
           <fieldset key={group.id} id={`${idPrefix}${group.id}`} className={`scroll-mt-28 ${className}`}>
             <legend className="contents">
@@ -58,10 +62,12 @@ export default function ChoiceGroups({
                 <span className="text-[13px] font-medium text-stone-500">
                   {single
                     ? "Choose 1"
-                    : group.max_selections && min === group.max_selections
-                    ? `${picked.length} of ${group.max_selections} chosen`
-                    : group.max_selections
-                    ? `Up to ${group.max_selections}`
+                    : limit && min === limit
+                    ? `${picked.length} of ${limit} chosen`
+                    : limits
+                    ? `Up to ${limit}`
+                    : min > 0
+                    ? `At least ${min}`
                     : "Optional"}
                 </span>
               </div>
