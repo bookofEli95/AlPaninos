@@ -1,4 +1,4 @@
-import type { Store } from "./menu";
+import type { Category, MenuItem, Store } from "./menu";
 import { DAY_NAMES } from "./hours";
 
 export const SITE_URL = "https://alpaninos.com";
@@ -66,3 +66,35 @@ export function restaurantJsonLd(stores: Store[]) {
     ],
   };
 }
+
+// The menu as Google reads it (its sections, items, descriptions, photos
+// and prices), from what the menu page shows, so it can show the items in
+// search and Maps.
+export function menuJsonLd(sections: { category: Category; items: MenuItem[] }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Menu",
+    "@id": `${SITE_URL}/menu#menu`,
+    name: "Al Panino's Menu",
+    url: `${SITE_URL}/menu`,
+    inLanguage: "en-CA",
+    hasMenuSection: sections.map(({ category, items }) => ({
+      "@type": "MenuSection",
+      name: category.name,
+      hasMenuItem: items.map((item) => {
+        const price = Number(item.base_price);
+        return {
+          "@type": "MenuItem",
+          name: item.name,
+          ...(item.description ? { description: item.description } : {}),
+          ...(item.image_url ? { image: new URL(item.image_url, SITE_URL).href } : {}),
+          ...(price > 0 ? { offers: { "@type": "Offer", price: price.toFixed(2), priceCurrency: "CAD" } } : {}),
+        };
+      }),
+    })),
+  };
+}
+
+// Structured data for a <script type="application/ld+json">, with "<"
+// written so menu text can't end the script early.
+export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");

@@ -5,7 +5,7 @@ import PageBanner from "@/components/page-banner";
 import StoreStatus from "@/components/store-status";
 import ComingSoon from "@/components/coming-soon";
 import { getStores } from "@/lib/menu";
-import { LAUNCH, everydayModes, isComingSoon, takesOnlineOrders } from "@/lib/launch";
+import { LAUNCH, everydayModes, isComingSoon, takesOnlineOrders, whereWeAre } from "@/lib/launch";
 import { weekSummary } from "@/lib/hours";
 import { restaurantJsonLd } from "@/lib/seo";
 
@@ -14,7 +14,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   alternates: { canonical: "/locations" },
   title: "Locations & Hours",
-  description: `Al Panino's in St. Thomas and London, Ontario: addresses, phone numbers, opening hours and directions. Order ahead for ${everydayModes}.`,
+  description: `Al Panino's in ${whereWeAre}: addresses, phone numbers, opening hours and directions. Order ahead for ${everydayModes}.`,
 };
 
 // Every store: where it is, when it's open (live), how to call, directions,

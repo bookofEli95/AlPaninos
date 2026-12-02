@@ -8,7 +8,7 @@ import { getOrderingStores, pickStore } from "@/lib/menu";
 import { getCateringPackages } from "@/lib/catering-menu";
 import { CATERING_MAX_DELIVERY_KM } from "@/lib/ordering/catering";
 import { money } from "@/lib/format";
-import { LAUNCH } from "@/lib/launch";
+import { LAUNCH, whereWeAre } from "@/lib/launch";
 import { ApBadge } from "@/components/brand/marks";
 
 export const revalidate = 300;
@@ -16,7 +16,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   alternates: { canonical: "/catering" },
   title: "Catering",
-  description: `Al Panino's catering in St. Thomas and London, Ontario. Six spreads from $19 a person: sandwich luncheons, build-your-own paninos, tacos, pasta, Texas BBQ and Greek. No minimum, order by 6 PM for tomorrow, free delivery within ${CATERING_MAX_DELIVERY_KM} km.`,
+  description: `Al Panino's catering in ${whereWeAre}. Six spreads from $19 a person: sandwich luncheons, build-your-own paninos, tacos, pasta, Texas BBQ and Greek. No minimum, order by 6 PM for tomorrow, free delivery within ${CATERING_MAX_DELIVERY_KM} km.`,
 };
 
 const STEPS = [

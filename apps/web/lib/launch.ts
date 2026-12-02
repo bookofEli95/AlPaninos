@@ -29,5 +29,14 @@ export const isComingSoon = (store: { name: string }) =>
 // "pickup" or "pickup or delivery", for the site's wording.
 export const everydayModes = LAUNCH.delivery ? "pickup or delivery" : "pickup";
 
+// The towns with a store open now, for the words Google shows: "London",
+// or "St. Thomas and London" once St. Thomas is open.
+const TOWNS = ["St. Thomas", "London"];
+export const openTowns = TOWNS.filter((town) => !isComingSoon({ name: town })).join(" and ");
+
+// "London, Ontario (St. Thomas coming soon)", or "St. Thomas and London,
+// Ontario" once nothing is coming soon.
+export const whereWeAre = `${openTowns}, Ontario${LAUNCH.comingSoon.length ? ` (${LAUNCH.comingSoon.join(" and ")} coming soon)` : ""}`;
+
 // Where you can order online: "St. Thomas & London" or "London".
 export const orderingArea = LAUNCH.orderingStores ? LAUNCH.orderingStores.join(" & ") : "St. Thomas & London";

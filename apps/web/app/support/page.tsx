@@ -6,12 +6,12 @@ import SupportForm from "@/components/support/support-form";
 import StoreStatus from "@/components/store-status";
 import ComingSoon from "@/components/coming-soon";
 import { getStores } from "@/lib/menu";
-import { isComingSoon } from "@/lib/launch";
+import { isComingSoon, openTowns } from "@/lib/launch";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/support" },
   title: "Help & Customer Support",
-  description: "Questions about an order, catering or your account? Contact Al Panino's in St. Thomas and London, Ontario.",
+  description: `Questions about an order, catering or your account? Contact Al Panino's in ${openTowns}, Ontario.`,
 };
 
 const QUICK = [

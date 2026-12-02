@@ -8,6 +8,7 @@ import StoreSync from "@/components/ordering/store-sync";
 import DeliveryAddressBar from "@/components/ordering/delivery-address-bar";
 import { everydayMenu, getMenu, getOrderingStores, pickStore } from "@/lib/menu";
 import { LAUNCH, everydayModes } from "@/lib/launch";
+import { jsonLd, menuJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/menu" },
@@ -31,6 +32,8 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
 
   return (
     <>
+      {/* The menu for Google: its sections, items and prices. */}
+      {sections.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(menuJsonLd(sections)) }} />}
       {store && (
         <StoreSync
           storeId={store.id}

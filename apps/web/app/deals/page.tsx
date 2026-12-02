@@ -7,11 +7,12 @@ import StoreSelect from "@/components/store-select";
 import { getDeals, dealTerms, dealValue } from "@/lib/deals";
 import { getOrderingStores, pickStore } from "@/lib/menu";
 import type { PromoRow } from "@/lib/ordering/promo";
+import { whereWeAre } from "@/lib/launch";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/deals" },
   title: "Deals & Offers",
-  description: "Today's Al Panino's deals: save on paninos, wraps and pickup orders in St. Thomas and London, Ontario. Apply a deal and it comes off at checkout.",
+  description: `Today's Al Panino's deals: save on paninos, wraps and pickup orders in ${whereWeAre}. Apply a deal and it comes off at checkout.`,
 };
 
 const PERKS = [
