@@ -47,6 +47,7 @@ export default function AccountPage() {
   const { ready, user, isMember } = useSession();
   const { notify, openCart } = useOrdering();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [orders, setOrders] = useState<PastOrder[] | null>(null);
   const [referral, setReferral] = useState<{ code: string; friends_joined: number; friends_ordered: number } | null>(null);
   const [reordering, setReordering] = useState<string | null>(null);
@@ -64,8 +65,9 @@ export default function AccountPage() {
 
   const load = useCallback(async (userId: string) => {
     const supabase = browserSupabase();
+    const columns = "first_name, last_name, phone, notify_email, notify_sms, panino_points";
     const [p, o, r] = await Promise.all([
-      supabase.from("profiles").select("first_name, last_name, phone, notify_email, notify_sms, panino_points").eq("id", userId).single(),
+      supabase.from("profiles").select(columns).eq("id", userId).maybeSingle(),
       supabase
         .from("orders")
         .select("*, locations ( name ), order_items ( quantity, menu_items ( * ) )")
@@ -74,25 +76,42 @@ export default function AccountPage() {
         .limit(12),
       supabase.rpc("get_my_referral"),
     ]);
-    if (p.data) {
-      const prof = p.data as Profile;
-      setProfile(prof);
-      setFirstName(prof.first_name ?? "");
-      setLastName(prof.last_name ?? "");
-      const parsed = parsePhone(prof.phone ?? "");
-      setCountry(parsed.country);
-      setPhone(parsed.digits);
-      setNotifyEmail(prof.notify_email);
-      setNotifySms(prof.notify_sms);
+    if (p.error) throw p.error;
+    let prof = p.data as Profile | null;
+    // An account with no profile yet (a staff account added by hand in
+    // Supabase, say -- sign-ups get one automatically): make it one, so
+    // the page doesn't wait for it forever.
+    let referralNow = r.data;
+    if (!prof) {
+      const made = await supabase.from("profiles").insert({ id: userId }).select(columns).single();
+      prof = (made.data as Profile | null) ?? { first_name: null, last_name: null, phone: null, notify_email: true, notify_sms: false, panino_points: 0 };
+      // Their friend code needs the profile, so ask again now it's there.
+      if (made.data) referralNow = (await supabase.rpc("get_my_referral")).data;
     }
+    setProfile(prof);
+    setFirstName(prof.first_name ?? "");
+    setLastName(prof.last_name ?? "");
+    const parsed = parsePhone(prof.phone ?? "");
+    setCountry(parsed.country);
+    setPhone(parsed.digits);
+    setNotifyEmail(prof.notify_email);
+    setNotifySms(prof.notify_sms);
     setOrders((o.data as unknown as PastOrder[]) ?? []);
-    if (r.data) setReferral(r.data);
+    if (referralNow) setReferral(referralNow);
   }, []);
+
+  const start = useCallback(
+    (userId: string) => {
+      setLoadFailed(false);
+      load(userId).catch(() => setLoadFailed(true));
+    },
+    [load]
+  );
 
   useEffect(() => {
     if (ready && !isMember) router.replace("/signin?next=/account");
-    if (ready && isMember && user) queueMicrotask(() => load(user.id));
-  }, [ready, isMember, user, router, load]);
+    if (ready && isMember && user) queueMicrotask(() => start(user.id));
+  }, [ready, isMember, user, router, start]);
 
   const orderAgain = async (orderId: string) => {
     setReordering(orderId);
@@ -140,6 +159,19 @@ export default function AccountPage() {
     setSaving(false);
     setSaved(error ? error.message : "Saved.");
   };
+
+  // Couldn't load it (no connection, say): say so, instead of a loading
+  // circle that never ends.
+  if (loadFailed && !profile) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
+        <p className="text-[16px] text-stone-600">We couldn&apos;t load your account. Check your connection and try again.</p>
+        <button type="button" onClick={() => user && start(user.id)} className="rounded-lg bg-brand px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark">
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   if (!ready || !isMember || !profile) {
     return (
