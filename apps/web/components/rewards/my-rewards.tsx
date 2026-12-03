@@ -164,17 +164,37 @@ export default function MyRewards() {
   if (!ready) return null;
   if (!isMember) {
     return (
-      <div className="flex flex-col items-start gap-4 rounded-2xl bg-ink p-7 text-white sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-lg">
-          <strong>Already a member?</strong> Sign in to see your points and redeem rewards right here.
-        </p>
-        <div className="flex gap-3">
-          <Link href="/signin?next=/rewards" className="rounded-lg bg-white px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink">
-            Sign In
-          </Link>
-          <Link href="/join" className="rounded-lg bg-gold px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink">
-            Join Free
-          </Link>
+      <div className="@container space-y-4">
+        <ul className="grid gap-3 @md:grid-cols-2 @5xl:grid-cols-4">
+          {REWARD_TIERS.map((t) => {
+            const { Icon } = TIER_INFO[t.cost];
+            return (
+              <li key={t.cost} className="flex items-center gap-3 rounded-xl bg-white p-4 ring-1 ring-stone-200">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-cream-deep text-brand">
+                  <Icon className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-bold leading-snug text-ink">{t.title}</span>
+                  <span className="block text-[13px] font-semibold text-stone-500">
+                    <span className="text-brand">{t.cost.toLocaleString("en-CA")}</span> points
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex flex-col items-start gap-4 rounded-2xl bg-ink p-6 text-white @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:p-7">
+          <p className="text-[17px] leading-7 text-stone-300">
+            <strong className="text-white">Every $1 earns 10 points.</strong> Join free to start, or sign in to see your points and redeem them here.
+          </p>
+          <div className="flex shrink-0 gap-3">
+            <Link href="/join" className="rounded-lg bg-gold px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink hover:bg-white">
+              Join Free
+            </Link>
+            <Link href="/signin?next=/rewards" className="rounded-lg bg-white px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink hover:bg-cream">
+              Sign In
+            </Link>
+          </div>
         </div>
       </div>
     );

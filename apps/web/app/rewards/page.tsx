@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Cake, Gift, ShoppingBag, Sparkles, Star, Users } from "lucide-react";
+import { Cake, Gift, ShoppingBag, Star, Users } from "lucide-react";
 import PageBanner from "@/components/page-banner";
 import MyRewards from "@/components/rewards/my-rewards";
+import RewardsHeroActions from "@/components/rewards/rewards-hero-actions";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/rewards" },
@@ -26,54 +27,68 @@ const FAQ = [
 export default function RewardsPage() {
   return (
     <>
-      <PageBanner crumb="Rewards" eyebrow="PaninoPoints" title="Eat. Earn. Repeat." intro="Free to join. Every order gets you closer to free food, plus a welcome spin, a birthday treat and $5 for every friend you bring.">
-        <div className="flex gap-3">
-          <Link href="/join" className="rounded-lg bg-gold px-6 py-3.5 text-[14px] font-extrabold uppercase tracking-wide text-ink hover:bg-white">
-            Join for Free
-          </Link>
-          <Link href="/menu" className="rounded-lg px-6 py-3.5 text-[14px] font-extrabold uppercase tracking-wide text-white ring-1 ring-white/30 hover:bg-white/10">
-            Start an Order
-          </Link>
-        </div>
+      <PageBanner crumb="Rewards" eyebrow="PaninoPoints" title="Eat. Earn. Repeat." intro="Free to join. Every order gets you closer to free food, plus a birthday treat and $5 for every friend you bring.">
+        <RewardsHeroActions />
       </PageBanner>
       <div className="bg-cream">
         <div className="mx-auto max-w-7xl space-y-16 px-4 py-12 sm:px-6">
-          <section aria-labelledby="how">
-            <h2 id="how" className="font-display text-3xl font-extrabold tracking-tight text-ink">How it works</h2>
-            <ol className="mt-6 grid gap-4 md:grid-cols-3">
-              {STEPS.map(({ Icon, title, text }, i) => (
-                <li key={title} className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
-                  <span className="flex items-center gap-3">
-                    <span className="font-display text-4xl font-extrabold text-brand">{i + 1}</span>
-                    <Icon className="size-6 text-ink" aria-hidden />
-                  </span>
-                  <h3 className="mt-3 text-xl font-bold text-ink">{title}</h3>
-                  <p className="mt-1 text-[15px] leading-6 text-stone-600">{text}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section aria-labelledby="redeem">
-            <h2 id="redeem" className="font-display text-3xl font-extrabold tracking-tight text-ink">Your rewards</h2>
+          {/* First, what they came for: a member's points and rewards (what
+              points get you, for everyone else). */}
+          <section aria-labelledby="redeem" id="my-rewards" className="scroll-mt-28">
+            <h2 id="redeem" className="font-display text-3xl font-extrabold tracking-tight text-ink">
+              Rewards
+            </h2>
             <div className="mt-6">
               <MyRewards />
             </div>
           </section>
 
-          <section aria-labelledby="extras" className="grid gap-4 md:grid-cols-3">
-            <h2 id="extras" className="sr-only">More perks</h2>
-            {[
-              { Icon: Sparkles, title: "Welcome spin", text: "New members get a free spin for a prize in the Al Panino's app." },
-              { Icon: Cake, title: "Birthday treat", text: "Add your birthday in the app and a treat arrives on your day." },
-              { Icon: Users, title: "Give $5, get $5", text: "Friends save $5 on their first order of $15+. You get $5 when they order." },
-            ].map(({ Icon, title, text }) => (
-              <div key={title} className="rounded-2xl bg-brand p-6 text-white">
-                <Icon className="size-7 text-gold" aria-hidden />
-                <h3 className="mt-3 text-xl font-bold">{title}</h3>
-                <p className="mt-1 text-[15px] leading-6 text-white/85">{text}</p>
+          <section aria-labelledby="how">
+            <h2 id="how" className="font-display text-3xl font-extrabold tracking-tight text-ink">How it works</h2>
+            <ol className="mt-6 grid gap-4 md:grid-cols-3">
+              {STEPS.map(({ Icon, title, text }, i) => (
+                // Phones: the number beside the words, so the three steps stay short.
+                <li key={title} className="flex gap-4 rounded-2xl bg-white p-5 ring-1 ring-stone-200 md:block md:p-6">
+                  <span className="flex shrink-0 items-center gap-3 self-start">
+                    <span className="font-display text-4xl font-extrabold leading-none text-brand">{i + 1}</span>
+                    <Icon className="size-6 text-ink" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="text-xl font-bold text-ink md:mt-3">{title}</h3>
+                    <p className="mt-1 text-[15px] leading-6 text-stone-600">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="extras">
+            <h2 id="extras" className="font-display text-3xl font-extrabold tracking-tight text-ink">
+              More perks
+            </h2>
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              <div className="flex items-start gap-4 rounded-2xl bg-brand p-6 text-white">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white/10">
+                  <Users className="size-6 text-gold" aria-hidden />
+                </span>
+                <div>
+                  <h3 className="text-xl font-bold">Give $5, get $5</h3>
+                  <p className="mt-1 text-[15px] leading-6 text-white/85">Friends save $5 on their first order of $15+. You get $5 when they order.</p>
+                  <Link href="/account" className="mt-3 inline-block text-[13px] font-extrabold uppercase tracking-wide text-gold hover:underline">
+                    Get your code
+                  </Link>
+                </div>
               </div>
-            ))}
+              <div className="flex items-start gap-4 rounded-2xl bg-ink p-6 text-white">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white/10">
+                  <Cake className="size-6 text-gold" aria-hidden />
+                </span>
+                <div>
+                  <h3 className="text-xl font-bold">Birthday treat</h3>
+                  <p className="mt-1 text-[15px] leading-6 text-stone-300">Add your birthday in the Al Panino&apos;s app and a free Mob sandwich arrives on your day.</p>
+                </div>
+              </div>
+            </div>
           </section>
 
           <section aria-labelledby="faq" className="max-w-3xl">
