@@ -1,27 +1,69 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
-import { Check, Gift, Loader2, Lock, X } from "lucide-react";
+import { Check, CupSoda, Droplets, Gift, Loader2, Lock, Popcorn, Sandwich, X } from "lucide-react";
 import FoodPhoto from "@/components/food-photo";
 import { useModal } from "@/components/ordering/use-modal";
-import { useOrdering, type Reward } from "@/components/ordering/ordering-provider";
+import { useOrdering } from "@/components/ordering/ordering-provider";
 import { browserSupabase, useSession } from "@/lib/browser-supabase";
 import { getCart, useCart } from "@/lib/cart";
 import { REWARD_TIERS } from "@/lib/ordering/points";
 import { money } from "@/lib/format";
 
-// The database's names for the tiers (redeem_points_reward).
-const TIER_KEYS: Record<number, string> = { 150: "dip", 300: "beverage", 600: "specialty_side", 1200: "sandwich" };
+// Each points tier: the database's name for it (redeem_points_reward), a
+// short name for the tracker, and its picture.
+const TIER_INFO: Record<number, { key: string; short: string; Icon: ComponentType<{ className?: string }> }> = {
+  150: { key: "dip", short: "Dip", Icon: Droplets },
+  300: { key: "beverage", short: "Drink", Icon: CupSoda },
+  600: { key: "specialty_side", short: "Side", Icon: Popcorn },
+  1200: { key: "sandwich", short: "Sandwich", Icon: Sandwich },
+};
 
-type Prize = { code: string; title: string; category_name: string; item_name_patterns: string[] | null; expires_at: string | null };
+type Prize = { code: string; title: string; description: string | null; category_name: string; item_name_patterns: string[] | null; expires_at: string | null };
 type Choice = { id: string; name: string; base_price: number; image_url: string | null };
+
+// The database calls the 300-point reward "Free Beverage"; it's redeemed
+// here as "Free Drink", so it's shown as that everywhere.
+const shownTitle = (title: string) => (title === "Free Beverage" ? "Free Drink" : title);
+
+// Where a reward came from, from what the database wrote on it.
+function source(prize: Prize): string {
+  const d = (prize.description ?? "").toLowerCase();
+  if (d.includes("welcome")) return "Welcome spin prize";
+  if (d.includes("paninopoints")) return "From your points";
+  if (d.includes("birthday")) return "Birthday treat";
+  if (d.includes("friend")) return "Friend reward";
+  return prize.description?.trim() || "Reward";
+}
+
+// How far along the tracker the balance is: the four rewards sit at equal
+// steps (150, 300, 600, 1,200), so each step fills its own quarter.
+function trackFill(points: number): number {
+  let previous = 0;
+  for (let i = 0; i < REWARD_TIERS.length; i++) {
+    const cost = REWARD_TIERS[i].cost;
+    if (points < cost) return ((i + (points - previous) / (cost - previous)) / REWARD_TIERS.length) * 100;
+    previous = cost;
+  }
+  return 100;
+}
+
+// One line under the balance: what they can get now, and what's next.
+function nextLine(points: number): string {
+  const affordable = [...REWARD_TIERS].reverse().find((t) => points >= t.cost);
+  const next = REWARD_TIERS.find((t) => points < t.cost);
+  if (!next) return "Enough for any reward. Treat yourself.";
+  const toGo = `${(next.cost - points).toLocaleString("en-CA")} more for ${next.one}.`;
+  return affordable ? `Enough for ${affordable.one} now. ${toGo}` : `${toGo[0].toUpperCase()}${toGo.slice(1)}`;
+}
 
 // Choose the free item for a reward: what it covers at the order's store.
 function RewardPicker({ prize, onClose }: { prize: Prize; onClose: () => void }) {
   const ref = useModal(true, onClose);
   const { openItem } = useOrdering();
   const [items, setItems] = useState<Choice[] | null>(null);
+  const title = shownTitle(prize.title);
 
   useEffect(() => {
     (async () => {
@@ -43,10 +85,10 @@ function RewardPicker({ prize, onClose }: { prize: Prize; onClose: () => void })
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/60 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Choose your ${prize.title}`} className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white outline-none sm:rounded-2xl">
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Choose your ${title}`} className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white outline-none sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4 bg-ink px-6 py-5 text-white">
           <div>
-            <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-gold">{prize.title}</p>
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-gold">{title}</p>
             <h2 className="mt-1 font-display text-2xl font-extrabold">Pick your free item</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-md p-1.5 text-stone-300 hover:bg-white/10" aria-label="Close">
@@ -63,7 +105,7 @@ function RewardPicker({ prize, onClose }: { prize: Prize; onClose: () => void })
                   type="button"
                   onClick={() => {
                     onClose();
-                    openItem(i.id, undefined, { code: prize.code, title: prize.title });
+                    openItem(i.id, undefined, { code: prize.code, title });
                   }}
                   className="group block w-full overflow-hidden rounded-xl text-left ring-1 ring-stone-200 transition hover:ring-brand"
                 >
@@ -84,14 +126,17 @@ function RewardPicker({ prize, onClose }: { prize: Prize; onClose: () => void })
   );
 }
 
-// PaninoPoints for a signed-in member: redeem a tier for its free item,
-// and every reward they hold (points, the welcome spin, a birthday treat)
-// ready to add to the order.
+// PaninoPoints for a signed-in member: the balance and how close the next
+// reward is, every reward they hold (points, the welcome spin, a birthday
+// treat) ready to add to the order, and the points rewards to redeem --
+// each asks first, so a stray tap never spends points. Sized by the space
+// it's given (the Rewards page, or the Account page's column).
 export default function MyRewards() {
   const { ready, isMember, user } = useSession();
   const c = useCart();
   const [points, setPoints] = useState<number | null>(null);
   const [prizes, setPrizes] = useState<Prize[]>([]);
+  const [asking, setAsking] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<Prize | null>(null);
@@ -100,7 +145,13 @@ export default function MyRewards() {
     const supabase = browserSupabase();
     const [p, r] = await Promise.all([
       supabase.from("profiles").select("panino_points").eq("id", userId).single(),
-      supabase.from("promotions").select("code, title, category_name, item_name_patterns, expires_at").eq("user_id", userId).eq("is_active", true).eq("discount_percent", 100),
+      supabase
+        .from("promotions")
+        .select("code, title, description, category_name, item_name_patterns, expires_at")
+        .eq("user_id", userId)
+        .eq("is_active", true)
+        .eq("discount_percent", 100)
+        .order("created_at"),
     ]);
     setPoints(p.data?.panino_points ?? 0);
     setPrizes(((r.data ?? []) as Prize[]).filter((x) => x.category_name && (!x.expires_at || Date.parse(x.expires_at) > Date.now())));
@@ -129,83 +180,187 @@ export default function MyRewards() {
     );
   }
 
+  const balance = points ?? 0;
+
   const redeem = async (cost: number) => {
     setError(null);
     setBusy(cost);
-    const { data, error: rpcError } = await browserSupabase().rpc("redeem_points_reward", { p_tier: TIER_KEYS[cost] });
+    const { data, error: rpcError } = await browserSupabase().rpc("redeem_points_reward", { p_tier: TIER_INFO[cost].key });
     setBusy(null);
+    setAsking(null);
     if (rpcError) return setError(rpcError.message === "Not enough points" ? "You don't have enough points for that one yet." : rpcError.message);
     await load(user!.id);
-    const tier = REWARD_TIERS.find((t) => t.cost === cost)!;
-    const reward: Reward = { code: data.code, title: data.title ?? tier.title };
-    const { data: prize } = await browserSupabase().from("promotions").select("code, title, category_name, item_name_patterns, expires_at").eq("code", reward.code).single();
+    const { data: prize } = await browserSupabase()
+      .from("promotions")
+      .select("code, title, description, category_name, item_name_patterns, expires_at")
+      .eq("code", data.code)
+      .single();
     if (prize) setPicking(prize as Prize);
   };
 
+  // The same reward held more than once (two spin pops) is one card, "x2".
   const inOrder = new Set(c.lines.map((l) => l.rewardCode).filter(Boolean));
+  const groups: { key: string; prizes: Prize[] }[] = [];
+  for (const p of prizes) {
+    const key = [shownTitle(p.title), p.category_name, (p.item_name_patterns ?? []).join(","), source(p)].join("|");
+    const group = groups.find((g) => g.key === key);
+    if (group) group.prizes.push(p);
+    else groups.push({ key, prizes: [p] });
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-ink p-7 text-white">
-        <div>
-          <p className="text-[13px] font-bold uppercase tracking-[0.14em] text-stone-400">Your balance</p>
-          <p className="mt-1 font-display text-5xl font-extrabold tabular-nums">{points === null ? "..." : points.toLocaleString()}</p>
+    <div className="@container space-y-8">
+      {/* ---- The balance, and the road to each reward ------------------ */}
+      <div className="rounded-2xl bg-ink p-6 text-white @2xl:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-2">
+          <div>
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-gold">Your PaninoPoints</p>
+            <p className="mt-1 font-display text-5xl font-extrabold leading-none tabular-nums @2xl:text-6xl">{points === null ? "..." : balance.toLocaleString("en-CA")}</p>
+          </div>
+          {points !== null && <p className="max-w-sm text-[15px] text-stone-300 @2xl:text-right">{nextLine(balance)}</p>}
         </div>
-        <p className="max-w-sm text-[15px] text-stone-300">Redeem below, then pick your free item. It goes straight into your order.</p>
+        <div className="mt-7" aria-hidden>
+          <div className="relative h-2.5 rounded-full bg-white/10">
+            <div className="absolute inset-y-0 left-0 rounded-full bg-gold transition-[width] duration-700" style={{ width: `${points === null ? 0 : trackFill(balance)}%` }} />
+            {REWARD_TIERS.map((t, i) => (
+              <span
+                key={t.cost}
+                className={`absolute top-1/2 size-4 -translate-x-full -translate-y-1/2 rounded-full ring-4 ring-ink ${balance >= t.cost ? "bg-gold" : "bg-stone-600"}`}
+                style={{ left: `${((i + 1) / REWARD_TIERS.length) * 100}%` }}
+              />
+            ))}
+          </div>
+          <ol className="mt-3 grid grid-cols-4 text-right text-[12px] leading-tight">
+            {REWARD_TIERS.map((t) => (
+              <li key={t.cost} className={balance >= t.cost ? "text-white" : "text-stone-500"}>
+                <span className="block font-extrabold tabular-nums">{t.cost.toLocaleString("en-CA")}</span>
+                <span className="block">{TIER_INFO[t.cost].short}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
 
-      {prizes.length > 0 && (
-        <div>
+      {/* ---- Rewards they hold ------------------------------------------ */}
+      {groups.length > 0 && (
+        <section aria-label="Ready to use">
           <h3 className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Ready to use</h3>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {prizes.map((p) => (
-              <li key={p.code} className="flex items-center gap-4 rounded-xl bg-white p-4 ring-2 ring-brand">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-white">
-                  <Gift className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-bold text-ink">{p.title}</span>
-                  <span className="block text-[13px] text-stone-500">{inOrder.has(p.code) ? "In your order" : "Choose your item"}</span>
-                </span>
-                {inOrder.has(p.code) ? (
-                  <Check className="size-5 text-emerald-600" aria-label="In your order" />
+          <ul className="mt-3 grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
+            {groups.map(({ key, prizes: held }) => {
+              const first = held[0];
+              const added = held.filter((p) => inOrder.has(p.code)).length;
+              const next = held.find((p) => !inOrder.has(p.code));
+              const title = shownTitle(first.title);
+              return (
+                <li key={key} className="flex overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
+                  <span className="relative flex w-14 shrink-0 items-center justify-center bg-brand text-white">
+                    <Gift className="size-6" aria-hidden />
+                    {held.length > 1 && (
+                      <span className="absolute right-1.5 top-1.5 rounded-full bg-gold px-1.5 text-[12px] font-extrabold leading-5 text-ink" aria-label={`${held.length} of them`}>
+                        ×{held.length}
+                      </span>
+                    )}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2.5 border-l-2 border-dashed border-stone-200 p-4">
+                    <div className="min-w-[11rem] flex-1">
+                      <p className="font-bold leading-snug text-ink">{title}</p>
+                      <p className="mt-0.5 text-[13px] text-stone-500">
+                        {source(first)}
+                        {added > 0 && next ? ` · ${added} in your order` : ""}
+                      </p>
+                    </div>
+                    {next ? (
+                      <button
+                        type="button"
+                        onClick={() => setPicking(next)}
+                        className="shrink-0 rounded-lg bg-brand px-3.5 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark"
+                      >
+                        Add to Order
+                      </button>
+                    ) : (
+                      <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-emerald-700">
+                        <Check className="size-4" aria-hidden />
+                        In your order
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* ---- Spend points ----------------------------------------------- */}
+      <section aria-label="Spend your points">
+        <h3 className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Spend your points</h3>
+        <ul className="mt-3 grid gap-3 @md:grid-cols-2 @5xl:grid-cols-4">
+          {REWARD_TIERS.map((t) => {
+            const { Icon } = TIER_INFO[t.cost];
+            const can = points !== null && balance >= t.cost;
+            const confirming = asking === t.cost;
+            return (
+              <li
+                key={t.cost}
+                className={`flex gap-3 rounded-xl bg-white p-4 ring-1 transition-shadow ${confirming ? "flex-col ring-2 ring-brand" : "items-center ring-stone-200 @md:flex-col @md:items-stretch"}`}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${can ? "bg-cream-deep text-brand" : "bg-stone-100 text-stone-400"}`}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-bold leading-snug text-ink">{t.title}</span>
+                    <span className="block text-[13px] font-semibold text-stone-500">
+                      <span className={can ? "text-brand" : ""}>{t.cost.toLocaleString("en-CA")}</span> points
+                      {!can && points !== null && <span className="@md:hidden"> · {(t.cost - balance).toLocaleString("en-CA")} more to go</span>}
+                    </span>
+                  </span>
+                </div>
+                {confirming ? (
+                  <div className="rounded-lg bg-cream px-3 py-2.5">
+                    <p className="text-[14px] font-semibold text-ink">
+                      Use {t.cost.toLocaleString("en-CA")} points for {t.one}?
+                    </p>
+                    <div className="mt-2 flex justify-end gap-2">
+                      <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className="rounded-md px-3 py-2 text-[13px] font-bold text-stone-600 hover:bg-white">
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => redeem(t.cost)}
+                        disabled={busy !== null}
+                        className="flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark"
+                      >
+                        {busy === t.cost && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                        Redeem
+                      </button>
+                    </div>
+                  </div>
                 ) : (
-                  <button type="button" onClick={() => setPicking(p)} className="rounded-lg bg-brand px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark">
-                    Add to Order
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setAsking(t.cost);
+                    }}
+                    disabled={!can || busy !== null}
+                    // On a narrow space a locked reward says how far off it is under its name instead.
+                    className={`${can ? "flex" : "hidden @md:flex"} shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark disabled:bg-stone-100 disabled:font-bold disabled:normal-case disabled:tracking-normal disabled:text-stone-500`}
+                  >
+                    {!can && <Lock className="size-3.5" aria-hidden />}
+                    {can ? "Redeem" : points === null ? "..." : `${(t.cost - balance).toLocaleString("en-CA")} more points`}
                   </button>
                 )}
               </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {REWARD_TIERS.map((t) => {
-          const can = (points ?? 0) >= t.cost;
-          return (
-            <li key={t.cost} className={`flex flex-col rounded-2xl border-2 border-dashed bg-white p-5 ${can ? "border-brand" : "border-stone-200"}`}>
-              <p className="font-display text-3xl font-extrabold tabular-nums text-brand">{t.cost.toLocaleString()}</p>
-              <p className="text-[12px] font-bold uppercase tracking-wide text-stone-500">points</p>
-              <p className="mt-3 flex-1 border-t border-stone-200 pt-3 font-bold text-ink">{t.title}</p>
-              <button
-                type="button"
-                onClick={() => redeem(t.cost)}
-                disabled={!can || busy !== null}
-                className="mt-4 flex items-center justify-center gap-1.5 rounded-lg bg-brand py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark disabled:bg-stone-200 disabled:text-stone-500"
-              >
-                {busy === t.cost ? <Loader2 className="size-4 animate-spin" aria-hidden /> : !can && <Lock className="size-3.5" aria-hidden />}
-                {can ? "Redeem" : `${(t.cost - (points ?? 0)).toLocaleString()} to go`}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {error && (
-        <p className="text-[14px] font-medium text-brand" role="alert">
-          {error}
-        </p>
-      )}
+            );
+          })}
+        </ul>
+        {error && (
+          <p className="mt-3 text-[14px] font-medium text-brand" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
       {picking && <RewardPicker prize={picking} onClose={() => setPicking(null)} />}
     </div>
   );
