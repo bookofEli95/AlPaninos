@@ -25,6 +25,7 @@ import {
 } from "@/lib/ordering/choices";
 import { CATERING_RULES_SUMMARY, servesLabel } from "@/lib/ordering/catering";
 import { money, tidyDescription } from "@/lib/format";
+import { isSoldOut } from "@/lib/sold-out";
 
 type Item = {
   id: string;
@@ -41,6 +42,7 @@ type Item = {
   serves_max: number | null;
   drop_starts_at: string | null;
   drop_ends_at: string | null;
+  sold_out_until?: string | null;
   menu_categories: { name: string } | null;
   locations: { name: string } | null;
 };
@@ -140,7 +142,9 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
   const item = data?.item;
   const dropBlocked =
     !!item && ((!!item.drop_starts_at && openedAt < Date.parse(item.drop_starts_at)) || (!!item.drop_ends_at && openedAt >= Date.parse(item.drop_ends_at)));
-  const unavailable = !!item && (item.is_available === false || dropBlocked);
+  // Sold out today (staff page): back tomorrow.
+  const soldOut = !!item && isSoldOut(item);
+  const unavailable = !!item && (item.is_available === false || dropBlocked || soldOut);
 
   const unitPrice = useMemo(() => (item ? priceWithChoices(item.base_price, visibleGroups, selections) : 0), [item, visibleGroups, selections]);
   const perPerson = !!item?.per_person;
@@ -261,7 +265,9 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
                     </p>
                   )}
                   {unavailable && (
-                    <p className="mt-4 rounded-xl bg-stone-100 p-3.5 text-[14px] font-semibold text-stone-600">This item isn&apos;t available right now.</p>
+                    <p className="mt-4 rounded-xl bg-stone-100 p-3.5 text-[14px] font-semibold text-stone-600">
+                      {soldOut ? "Sold out today. It's back tomorrow." : "This item isn't available right now."}
+                    </p>
                   )}
                 </div>
               </div>
@@ -333,7 +339,9 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
                     className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg bg-brand px-4 py-3.5 text-white transition-colors hover:bg-brand-dark disabled:bg-stone-300 disabled:text-stone-500 sm:px-5"
                   >
                     <span className="truncate whitespace-nowrap text-[14px] font-extrabold uppercase tracking-wide sm:text-[15px]">
-                      {unavailable
+                      {soldOut
+                        ? "Sold out today"
+                        : unavailable
                         ? "Unavailable"
                         : missing && showErrors
                         ? `Choose ${missing.name}`

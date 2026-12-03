@@ -1,5 +1,6 @@
 import type { CartOption } from "@/lib/cart";
 import { optionsConflict } from "./modifier-conflicts";
+import { isSoldOut } from "@/lib/sold-out";
 
 // An item's choices, the way the app's item screen works them: every group
 // in order (a group under an option appears once that option is picked),
@@ -15,6 +16,8 @@ export type ChoiceOption = {
   is_default: boolean | null;
   menu_item_id?: string | null;
   description?: string | null;
+  // Sold out today (staff page): shown, but can't be picked.
+  sold_out_until?: string | null;
 };
 
 export type ChoiceGroup = {
@@ -33,11 +36,19 @@ export type Selections = Record<string, string[]>;
 
 export const minFor = (g: ChoiceGroup) => g.min_selections || (g.is_required ? 1 : 0);
 
+// What a group starts on: its defaults, or for a required pick-one its
+// first choice -- never one that's sold out.
+function startingPicks(group: ChoiceGroup): string[] {
+  const open = group.options.filter((o) => !isSoldOut(o));
+  const chosen = open.filter((o) => o.is_default).map((o) => o.id);
+  if (!chosen.length && group.is_required && group.max_selections === 1 && open.length) return [open[0].id];
+  return chosen;
+}
+
 export function defaultSelections(groups: ChoiceGroup[]): Selections {
   const defaults: Selections = {};
   const apply = (group: ChoiceGroup) => {
-    let chosen = group.options.filter((o) => o.is_default).map((o) => o.id);
-    if (!chosen.length && group.is_required && group.max_selections === 1 && group.options.length) chosen = [group.options[0].id];
+    const chosen = startingPicks(group);
     if (chosen.length) defaults[group.id] = chosen;
     chosen.forEach((id) => groups.filter((g) => g.parent_option_id === id).forEach(apply));
   };
@@ -90,8 +101,7 @@ function defaultsForNewGroups(groups: ChoiceGroup[], prev: Selections, next: Sel
   for (let pass = 0; pass < 5; pass++) {
     const fresh = visibleGroups(groups, out).filter((g) => !before.has(g.id) && !(out[g.id]?.length));
     const filled = fresh.flatMap((g) => {
-      let chosen = g.options.filter((o) => o.is_default).map((o) => o.id);
-      if (!chosen.length && g.is_required && g.max_selections === 1 && g.options.length) chosen = [g.options[0].id];
+      const chosen = startingPicks(g);
       return chosen.length ? [[g.id, chosen] as const] : [];
     });
     if (!filled.length) break;
@@ -108,6 +118,8 @@ export function toggleChoice(groups: ChoiceGroup[], prev: Selections, group: Cho
 function toggleOnly(groups: ChoiceGroup[], prev: Selections, group: ChoiceGroup, optionId: string): Selections {
   const optionName = (id: string) => groups.flatMap((g) => g.options).find((o) => o.id === id)?.name ?? "";
   const inGroup = prev[group.id] ?? [];
+  // A sold-out choice can be taken off, not put on.
+  if (!inGroup.includes(optionId) && isSoldOut(group.options.find((o) => o.id === optionId))) return prev;
   if (inGroup.includes(optionId)) {
     return clearChildren(groups, [optionId], { ...prev, [group.id]: inGroup.filter((id) => id !== optionId) });
   }
@@ -129,6 +141,7 @@ export function changeChoiceCount(prev: Selections, group: ChoiceGroup, optionId
   const now = prev[group.id] ?? [];
   if (delta > 0) {
     if (group.max_selections && now.length >= group.max_selections) return prev;
+    if (isSoldOut(group.options.find((o) => o.id === optionId))) return prev;
     return { ...prev, [group.id]: [...now, optionId] };
   }
   const i = now.lastIndexOf(optionId);

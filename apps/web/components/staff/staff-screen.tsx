@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellRing, ChefHat, Check, Loader2, LogOut, PackageCheck, Phone, Printer, Store, Truck, Volume2, VolumeX, Wifi, WifiOff, X } from "lucide-react";
 import { browserSupabase, useSession } from "@/lib/browser-supabase";
+import SoldOutButton from "./sold-out-panel";
 import { playChime, unlockSound } from "@/lib/staff/chime";
 import { clockTime, formatDayAndTime, storeDayStart } from "@/lib/ordering/timing";
 import { money, prettyPhone } from "@/lib/format";
@@ -539,6 +540,7 @@ function Board({ userEmail }: { userEmail: string }) {
             {online ? `Live${lastSync ? ` · ${clockTime(new Date(lastSync).toISOString())}` : ""}` : "Can't reach orders, check the Wi-Fi"}
           </span>
           <div className="ml-auto flex items-center gap-2">
+            <SoldOutButton key={storeId} storeId={storeId} />
             <button
               type="button"
               onClick={() => {

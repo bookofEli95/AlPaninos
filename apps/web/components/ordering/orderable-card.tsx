@@ -6,6 +6,7 @@ import ItemCard from "@/components/item-card";
 import { cart, useCart } from "@/lib/cart";
 import { tidyDescription } from "@/lib/format";
 import { plainLine, quickAddLine } from "@/lib/ordering/quick-add";
+import { isSoldOut } from "@/lib/sold-out";
 import { useOrdering } from "./ordering-provider";
 
 type CardProps = Omit<Parameters<typeof ItemCard>[0], "idBase">;
@@ -26,6 +27,15 @@ export default function OrderableCard({
   const id = useId();
   const c = useCart();
   const describedBy = tidyDescription(item.description) ? `${id}-desc` : undefined;
+
+  // Sold out today (staff page): on the menu, greyed out, nothing to tap.
+  if (isSoldOut(item)) {
+    return (
+      <div className="h-full" role="group" aria-labelledby={`${id}-name ${id}-cta`} aria-describedby={describedBy}>
+        <ItemCard item={item} idBase={id} {...rest} soldOut />
+      </div>
+    );
+  }
 
   if (!quickAdd) {
     return (

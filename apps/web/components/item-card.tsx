@@ -13,18 +13,25 @@ export default function ItemCard({
   priority = false,
   sizes = "(min-width: 1280px) 300px, (min-width: 768px) 33vw, 50vw",
   cta,
+  soldOut = false,
 }: {
-  item: { id: string; name: string; description?: string | null; base_price: number; image_url: string | null };
+  item: { id: string; name: string; description?: string | null; base_price: number; image_url: string | null; sold_out_until?: string | null };
   idBase: string;
   badge?: string | null;
   priority?: boolean;
   sizes?: string;
   // In place of the "Add to Order" button (a quick-add card's counter).
   cta?: ReactNode;
+  // Sold out today: greyed out, and says so.
+  soldOut?: boolean;
 }) {
   const description = tidyDescription(item.description);
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-xl bg-white ring-1 ring-stone-200 transition-shadow duration-300 hover:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)]">
+    <div
+      className={`group flex h-full flex-col overflow-hidden rounded-xl bg-white ring-1 ring-stone-200 transition-shadow duration-300 ${
+        soldOut ? "" : "hover:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)]"
+      }`}
+    >
       <div className="relative overflow-hidden">
         <FoodPhoto
           src={item.image_url}
@@ -33,9 +40,12 @@ export default function ItemCard({
           alt=""
           sizes={sizes}
           priority={priority}
-          className="aspect-[4/3] w-full transition-transform duration-500 group-hover:scale-[1.04]"
+          className={`aspect-[4/3] w-full transition-transform duration-500 ${soldOut ? "opacity-60 grayscale" : "group-hover:scale-[1.04]"}`}
         />
-        {!!badge && (
+        {soldOut && (
+          <span className="absolute inset-x-0 bottom-0 bg-ink/80 py-1.5 text-center text-[12px] font-extrabold uppercase tracking-[0.12em] text-white">Sold out today</span>
+        )}
+        {!!badge && !soldOut && (
           <span className="absolute left-0 top-3 rounded-r-md bg-gold px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-wine">
             {badge}
           </span>
@@ -51,10 +61,14 @@ export default function ItemCard({
           </p>
         )}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-          <span id={`${idBase}-price`} className="text-[16px] font-extrabold text-ink tabular-nums sm:text-[17px]">
+          <span id={`${idBase}-price`} className={`text-[16px] font-extrabold tabular-nums sm:text-[17px] ${soldOut ? "text-stone-400" : "text-ink"}`}>
             {money(item.base_price)}
           </span>
-          {cta ?? (
+          {soldOut ? (
+            <span id={`${idBase}-cta`} className="rounded-lg bg-stone-100 px-3.5 py-2 text-[13px] font-extrabold uppercase tracking-wide text-stone-500 sm:px-4">
+              Sold out
+            </span>
+          ) : cta ?? (
             <span id={`${idBase}-cta`} className="rounded-lg bg-brand px-3.5 py-2 text-[13px] font-extrabold uppercase tracking-wide text-white transition-colors group-hover:bg-brand-dark sm:px-4">
               <span className="sm:hidden">Add</span>
               <span className="hidden sm:inline">Add to Order</span>

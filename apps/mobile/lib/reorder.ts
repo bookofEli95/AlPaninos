@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { useCartStore, CartItem } from '../store/cartStore';
+import { isSoldOut } from './soldOut';
 
 export type ReorderResult = {
   locationId: string;
@@ -25,7 +26,7 @@ export async function reorderFromOrder(orderId: string): Promise<ReorderResult> 
       unit_price,
       total_price,
       special_instructions,
-      menu_items ( name, is_available, image_url, per_person ),
+      menu_items ( name, is_available, sold_out_until, image_url, per_person ),
       order_item_modifiers (
         modifier_option_id,
         price_adjustment,
@@ -42,7 +43,8 @@ export async function reorderFromOrder(orderId: string): Promise<ReorderResult> 
 
   let skippedCount = 0;
   (orderItems || []).forEach((oi: any) => {
-    if (!oi.menu_items?.is_available) {
+    // Gone from the menu, or sold out today: left out (and counted).
+    if (!oi.menu_items?.is_available || isSoldOut(oi.menu_items)) {
       skippedCount++;
       return;
     }
@@ -87,12 +89,12 @@ export type UsualItemResult = {
 export async function reorderUsualItem(menuItemId: string): Promise<UsualItemResult> {
   const { data: menuItem, error: itemError } = await supabase
     .from('menu_items')
-    .select('id, name, base_price, location_id, is_available, image_url')
+    .select('id, name, base_price, location_id, is_available, sold_out_until, image_url')
     .eq('id', menuItemId)
     .single();
   if (itemError) throw itemError;
 
-  if (!menuItem.is_available) {
+  if (!menuItem.is_available || isSoldOut(menuItem)) {
     return { locationId: menuItem.location_id, skipped: true };
   }
 

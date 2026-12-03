@@ -259,6 +259,7 @@ export type Database = {
           name: string
           serves_max: number | null
           serves_min: number | null
+          sold_out_until: string | null
           upsell_group: string | null
         }
         Insert: {
@@ -279,6 +280,7 @@ export type Database = {
           name: string
           serves_max?: number | null
           serves_min?: number | null
+          sold_out_until?: string | null
           upsell_group?: string | null
         }
         Update: {
@@ -299,6 +301,7 @@ export type Database = {
           name?: string
           serves_max?: number | null
           serves_min?: number | null
+          sold_out_until?: string | null
           upsell_group?: string | null
         }
         Relationships: [
@@ -377,6 +380,7 @@ export type Database = {
           menu_item_id: string | null
           name: string
           price_adjustment: number | null
+          sold_out_until: string | null
           sort_order: number | null
         }
         Insert: {
@@ -386,6 +390,7 @@ export type Database = {
           menu_item_id?: string | null
           name: string
           price_adjustment?: number | null
+          sold_out_until?: string | null
           sort_order?: number | null
         }
         Update: {
@@ -395,6 +400,7 @@ export type Database = {
           menu_item_id?: string | null
           name?: string
           price_adjustment?: number | null
+          sold_out_until?: string | null
           sort_order?: number | null
         }
         Relationships: [

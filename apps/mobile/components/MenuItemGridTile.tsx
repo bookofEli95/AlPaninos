@@ -8,6 +8,7 @@ import { servesLabel } from '../lib/catering';
 import { DropFields, dropLabel, dropState } from '../lib/drops';
 import { tabularNums } from '../lib/typography';
 import { useFavourites } from '../hooks/useFavourites';
+import { isSoldOut } from '../lib/soldOut';
 
 const RED = '#A61C14';
 
@@ -23,6 +24,8 @@ type Props = {
     serves_min?: number | null;
     per_person?: boolean | null;
     serves_max?: number | null;
+    // Sold out today (the website's store screen) until then.
+    sold_out_until?: string | null;
   } & DropFields;
   // Extras/Drinks have no modifiers to configure -- tapping adds/adjusts a
   // quantity right on the tile instead of opening the item detail screen.
@@ -52,7 +55,9 @@ export default function MenuItemGridTile({ item, isSimpleCategory, dealTag }: Pr
   // A drop that hasn't started can be looked at but not added.
   const drop = dropState(item);
   const dropNote = dropLabel(item);
-  const orderable = drop !== 'upcoming';
+  // Sold out today: greyed out, nothing to add (it opens to say so).
+  const soldOut = isSoldOut(item);
+  const orderable = drop !== 'upcoming' && !soldOut;
   const canQuickAdd = isSimpleCategory && orderable;
   const description = item.description?.trim();
 
@@ -79,14 +84,20 @@ export default function MenuItemGridTile({ item, isSimpleCategory, dealTag }: Pr
       >
         <View>
           {item.image_url ? (
-            <Image source={{ uri: item.image_url }} style={styles.photo} resizeMode="cover" />
+            <Image source={{ uri: item.image_url }} style={[styles.photo, soldOut && { opacity: 0.45 }]} resizeMode="cover" />
           ) : (
             <View style={[styles.photo, { alignItems: 'center', justifyContent: 'center' }]}>
               <Ionicons name="restaurant" size={28} color="#A8A29E" />
             </View>
           )}
 
-          {!!dealTag && (
+          {soldOut && (
+            <View style={styles.soldOut}>
+              <Text style={styles.soldOutText}>SOLD OUT TODAY</Text>
+            </View>
+          )}
+
+          {!!dealTag && !soldOut && (
             <View style={styles.dealTag}>
               <Ionicons name="pricetag" size={10} color="#7A0E0A" />
               <Text style={styles.dealTagText}>{dealTag}</Text>
@@ -165,7 +176,7 @@ export default function MenuItemGridTile({ item, isSimpleCategory, dealTag }: Pr
           {/* Pushed to the bottom, so prices line up across a row. */}
           <View style={{ flex: 1, minHeight: 6 }} />
           <View className="flex-row items-center justify-between">
-            <Text className="text-[#A61C14] font-inter-extrabold text-[15px]" style={tabularNums}>
+            <Text className={`${soldOut ? 'text-[#A8A29E]' : 'text-[#A61C14]'} font-inter-extrabold text-[15px]`} style={tabularNums}>
               ${item.base_price.toFixed(2)}
               {!!item.per_person && <Text className="text-[#78716C] font-inter-semibold text-xs"> / person</Text>}
             </Text>
@@ -183,6 +194,16 @@ export default function MenuItemGridTile({ item, isSimpleCategory, dealTag }: Pr
 }
 
 const styles = StyleSheet.create({
+  soldOut: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(28,25,23,0.82)',
+    paddingVertical: 5,
+    alignItems: 'center',
+  },
+  soldOutText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
   // Fills the grid cell, so tiles in a row are the same height.
   card: {
     flex: 1,

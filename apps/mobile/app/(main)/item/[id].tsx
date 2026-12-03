@@ -26,6 +26,7 @@ import { DIETARY_DISCLAIMER } from '../../../lib/dietary';
 import { dropLabel, dropState } from '../../../lib/drops';
 import { shadowSm } from '../../../lib/shadows';
 import { tabularNums } from '../../../lib/typography';
+import { isSoldOut } from '../../../lib/soldOut';
 
 const QUICK_INSTRUCTIONS = [
   'Cut in half',
@@ -192,7 +193,8 @@ export default function ItemDetailScreen() {
 
       const defaults: Record<string, string[]> = {};
       const applyDefaults = (group: any) => {
-        const options = group.modifier_options || [];
+        // Never a choice that's sold out today.
+        const options = (group.modifier_options || []).filter((opt: any) => !isSoldOut(opt));
         let chosenIds: string[] = options.filter((opt: any) => opt.is_default).map((opt: any) => opt.id);
         if (chosenIds.length === 0 && group.is_required && group.max_selections === 1 && options.length > 0) {
           chosenIds = [options[0].id];
@@ -261,7 +263,12 @@ export default function ItemDetailScreen() {
   // paninos, the Drinks Pack's cans): the same option can be picked several
   // times, stored as that many repeats of its id, and max_selections caps
   // the total rather than the number of distinct options.
+  // A choice that's sold out today can be taken off, not put on.
+  const optionSoldOut = (optionId: string) =>
+    isSoldOut((data?.modifier_groups || []).flatMap((g: any) => g.modifier_options || []).find((o: any) => o.id === optionId));
+
   const handleChangeOptionCount = (groupId: string, optionId: string, delta: 1 | -1, maxSelections: number) => {
+    if (delta > 0 && optionSoldOut(optionId)) return;
     setSelections((prev) => {
       const current = prev[groupId] || [];
       if (delta > 0) {
@@ -278,6 +285,7 @@ export default function ItemDetailScreen() {
   };
 
   const handleToggleOption = (groupId: string, optionId: string, maxSelections: number) => {
+    if (!(selections[groupId] || []).includes(optionId) && optionSoldOut(optionId)) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelections((prev) => {
       const groupSelections = prev[groupId] || [];
@@ -330,7 +338,9 @@ export default function ItemDetailScreen() {
   // when the order is placed).
   const drop = data ? dropState(data as any) : 'none';
   const dropBlocked = drop === 'upcoming' || drop === 'ended';
-  const isValid = !missingRequiredGroup && !dropBlocked;
+  // Sold out today (the website's store screen): back tomorrow.
+  const itemSoldOut = isSoldOut(data as any);
+  const isValid = !missingRequiredGroup && !dropBlocked && !itemSoldOut;
 
   const calculatedPrice = useMemo(() => {
     if (!data) return 0;
@@ -653,10 +663,12 @@ export default function ItemDetailScreen() {
               <View style={{ gap: 8 }}>
                 {group.modifier_options?.map((option: any) => {
                   const isSelected = selectedInGroup.includes(option.id);
+                  // Sold out today: shown, but can't be picked.
+                  const optionSoldOutNow = isSoldOut(option);
 
                   if (group.allow_quantity) {
                     const count = selectedInGroup.filter((id: string) => id === option.id).length;
-                    const groupFull = !!group.max_selections && selectedInGroup.length >= group.max_selections;
+                    const groupFull = optionSoldOutNow || (!!group.max_selections && selectedInGroup.length >= group.max_selections);
                     return (
                       <View
                         key={option.id}
@@ -671,10 +683,15 @@ export default function ItemDetailScreen() {
                           >
                             {option.name}
                           </Text>
-                          {!promoCode && option.price_adjustment > 0 && (
-                            <Text className="text-[13px] font-inter-bold text-[#A61C14]">
-                              +${option.price_adjustment.toFixed(2)} each
-                            </Text>
+                          {optionSoldOutNow ? (
+                            <Text className="text-xs font-inter-bold text-stone-500">SOLD OUT TODAY</Text>
+                          ) : (
+                            !promoCode &&
+                            option.price_adjustment > 0 && (
+                              <Text className="text-[13px] font-inter-bold text-[#A61C14]">
+                                +${option.price_adjustment.toFixed(2)} each
+                              </Text>
+                            )
                           )}
                           {!!option.description && (
                             <Text className="text-[13px] text-stone-500 leading-4 mt-0.5" numberOfLines={3}>
@@ -710,9 +727,10 @@ export default function ItemDetailScreen() {
                     <TouchableOpacity
                       key={option.id}
                       onPress={() => handleToggleOption(group.id, option.id, group.max_selections)}
+                      disabled={optionSoldOutNow && !isSelected}
                       activeOpacity={0.8}
                       accessibilityRole={isSingleChoice ? 'radio' : 'checkbox'}
-                      accessibilityState={{ checked: isSelected }}
+                      accessibilityState={{ checked: isSelected, disabled: optionSoldOutNow && !isSelected }}
                       style={[
                         {
                           flexDirection: 'row',
@@ -748,10 +766,14 @@ export default function ItemDetailScreen() {
                               <Ionicons name="checkmark" size={13} color="#F4ECE1" />
                             ))}
                         </View>
-                        <Text className="flex-1 text-sm font-inter-medium text-stone-800">{option.name}</Text>
+                        <Text className={`flex-1 text-sm font-inter-medium ${optionSoldOutNow && !isSelected ? 'text-stone-400' : 'text-stone-800'}`}>
+                          {option.name}
+                        </Text>
                       </View>
 
-                      {!promoCode && option.price_adjustment > 0 && (
+                      {optionSoldOutNow ? (
+                        <Text className="font-inter-bold text-xs text-stone-500">SOLD OUT</Text>
+                      ) : !promoCode && option.price_adjustment > 0 && (
                         <Text
                           className="font-inter-bold text-xs"
                           style={{ color: isSelected ? '#A61C14' : '#78716C' }}
@@ -873,7 +895,9 @@ export default function ItemDetailScreen() {
           ) : !isValid ? (
             <View className="flex-1 items-center justify-center">
               <Text className="font-inter-bold text-sm text-stone-500">
-                {dropBlocked
+                {itemSoldOut
+                  ? 'Sold out today'
+                  : dropBlocked
                   ? dropLabel(data as any)
                   : `Select ${missingRequiredGroup?.name || 'Required Options'} to Continue`}
               </Text>

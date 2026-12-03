@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '../lib/supabase';
 import { useCartStore } from '../store/cartStore';
+import { notSoldOutFilter } from '../lib/soldOut';
 
 type Suggestion = { menuItemId: string; name: string; basePrice: number; imageUrl: string | null };
 
@@ -50,6 +51,7 @@ export default function ItemAddOns({
           wanted.map((c) => c.id)
         )
         .eq('is_available', true)
+        .or(notSoldOutFilter())
         .order('name');
       const ids = (data || []).map((m: any) => m.id);
       const { data: groups } = ids.length

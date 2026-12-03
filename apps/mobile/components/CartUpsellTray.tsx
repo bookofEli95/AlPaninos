@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '../lib/supabase';
 import { useCartStore, CartItem } from '../store/cartStore';
+import { notSoldOutFilter } from '../lib/soldOut';
 
 type UpsellItem = { id: string; name: string; base_price: number; image_url: string | null; hasModifiers: boolean };
 
@@ -58,6 +59,7 @@ export default function CartUpsellTray({
         .select('id, name, base_price, image_url, is_available, category_id, upsell_group')
         .eq('location_id', locationId)
         .eq('is_available', true)
+        .or(notSoldOutFilter())
         .in('category_id', (categories || []).map((c) => c.id));
       if (itemsError) throw itemsError;
 

@@ -77,7 +77,14 @@ function RewardPicker({ prize, onClose }: { prize: Prize; onClose: () => void })
       const { data: cats } = await supabase.from("menu_categories").select("id, name").eq("location_id", storeId);
       const cat = (cats ?? []).find((c) => c.name.trim().toLowerCase() === prize.category_name.trim().toLowerCase());
       if (!cat) return setItems([]);
-      const { data } = await supabase.from("menu_items").select("id, name, base_price, image_url").eq("category_id", cat.id).eq("is_available", true).order("name");
+      const { data } = await supabase
+        .from("menu_items")
+        .select("id, name, base_price, image_url")
+        .eq("category_id", cat.id)
+        .eq("is_available", true)
+        // Not sold out today.
+        .or(`sold_out_until.is.null,sold_out_until.lt.${new Date().toISOString()}`)
+        .order("name");
       const patterns = (prize.item_name_patterns ?? []).map((p) => p.trim().toLowerCase());
       setItems(((data ?? []) as Choice[]).filter((i) => !patterns.length || patterns.includes(i.name.trim().toLowerCase())));
     })();

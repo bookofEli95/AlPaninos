@@ -32,6 +32,8 @@ function useSuggestions(storeId: string | null, inOrder: string[], enabled: bool
         .select("id, name, base_price, image_url, category_id")
         .in("category_id", cats.map((c) => c.id))
         .eq("is_available", true)
+        // Not sold out today.
+        .or(`sold_out_until.is.null,sold_out_until.lt.${new Date().toISOString()}`)
         .order("base_price", { ascending: false });
       if (cancelled || !data) return;
       const skip = new Set(key.split(","));

@@ -1,6 +1,7 @@
 "use client";
 
 import { browserSupabase } from "@/lib/browser-supabase";
+import { isSoldOut } from "@/lib/sold-out";
 import type { CartLine } from "@/lib/cart";
 
 type Row = {
@@ -19,9 +20,10 @@ type Row = {
       per_person?: boolean | null;
       is_available: boolean | null;
       drop_ends_at: string | null;
+      sold_out_until?: string | null;
       menu_categories: { name: string } | null;
     } | null;
-    order_item_modifiers: { modifier_options: { id: string; name: string; price_adjustment: number } | null }[];
+    order_item_modifiers: { modifier_options: { id: string; name: string; price_adjustment: number; sold_out_until?: string | null } | null }[];
   }[];
 };
 
@@ -34,7 +36,7 @@ export async function linesFromOrder(orderId: string): Promise<{ store: { id: st
     .select(
       `location_id, locations ( name ), order_items ( quantity, special_instructions,
         menu_items ( *, menu_categories ( name ) ),
-        order_item_modifiers ( modifier_options ( id, name, price_adjustment ) ) )`
+        order_item_modifiers ( modifier_options ( id, name, price_adjustment, sold_out_until ) ) )`
     )
     .eq("id", orderId)
     .single();
@@ -46,7 +48,7 @@ export async function linesFromOrder(orderId: string): Promise<{ store: { id: st
     const item = line.menu_items;
     const options = line.order_item_modifiers.map((m) => m.modifier_options);
     const ended = !!item?.drop_ends_at && Date.parse(item.drop_ends_at) <= Date.now();
-    if (!item || item.is_available === false || ended || options.some((o) => !o)) {
+    if (!item || item.is_available === false || ended || isSoldOut(item) || options.some((o) => !o || isSoldOut(o))) {
       skipped.push(item?.name ?? "An item");
       continue;
     }

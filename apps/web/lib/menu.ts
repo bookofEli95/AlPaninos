@@ -39,6 +39,8 @@ export type MenuItem = {
   serves_max?: number | null;
   drop_starts_at?: string | null;
   drop_ends_at?: string | null;
+  // Sold out today (staff page) until then.
+  sold_out_until?: string | null;
 };
 
 export type PopularItem = Pick<MenuItem, "id" | "name" | "base_price" | "image_url" | "location_id"> & {
