@@ -414,6 +414,11 @@ deno_version = 2
 [functions.send-order-notification]
 verify_jwt = false
 
+# Called by the database when a support message is saved (no sign-in) --
+# see send-support-email/index.ts.
+[functions.send-support-email]
+verify_jwt = false
+
 # Checks who's signed in itself (so guests' sign-ins work too) -- see
 # functions/email-invoice/index.ts.
 [functions.email-invoice]
