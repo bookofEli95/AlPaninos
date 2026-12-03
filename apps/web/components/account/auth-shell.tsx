@@ -26,7 +26,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
             </li>
             <li className="flex items-center gap-3">
               <Sparkles className="size-5 text-gold" aria-hidden />
-              A welcome spin and a birthday treat in the app
+              A birthday treat and $5 for every friend you bring
             </li>
           </ul>
         </div>

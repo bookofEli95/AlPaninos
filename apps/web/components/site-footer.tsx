@@ -77,8 +77,8 @@ export default function SiteFooter() {
           <div className="flex items-center gap-3">
             <Smartphone className="size-6 text-gold" aria-hidden />
             <p className="text-[15px] text-stone-300">
-              <span className="font-bold text-white">The Al Panino&apos;s app</span> is coming soon to iPhone and Android, with the
-              spin wheel and Secret Mob drops.
+              <span className="font-bold text-white">The Al Panino&apos;s app</span> is coming soon to iPhone and Android, with Secret Mob
+              drops.
             </p>
           </div>
         </div>

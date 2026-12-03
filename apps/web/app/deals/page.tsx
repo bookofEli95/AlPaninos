@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Cake, Gift, Sparkles, Tag, Users } from "lucide-react";
+import { Cake, Sparkles, Tag, Users } from "lucide-react";
 import PageBanner from "@/components/page-banner";
 import ApplyDealButton, { DealList } from "@/components/ordering/apply-deal-button";
 import StoreSelect from "@/components/store-select";
@@ -17,7 +17,6 @@ export const metadata: Metadata = {
 
 const PERKS = [
   { Icon: Sparkles, title: "10 points per $1", text: "Every order earns PaninoPoints toward free food.", href: "/rewards", cta: "How it works" },
-  { Icon: Gift, title: "Welcome spin", text: "New members spin for a free prize in the Al Panino's app.", href: "/join", cta: "Join free" },
   { Icon: Cake, title: "Birthday treat", text: "Tell us your birthday in the app and we'll treat you.", href: "/rewards", cta: "Learn more" },
   { Icon: Users, title: "Give $5, get $5", text: "Share your code. Friends save $5, and so do you.", href: "/account", cta: "Get your code" },
 ];
@@ -89,7 +88,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
           />
 
           <h2 className="mt-16 font-display text-3xl font-extrabold tracking-tight text-ink">Member perks</h2>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-6 grid gap-4 sm:grid-cols-3">
             {PERKS.map(({ Icon, title, text, href, cta }) => (
               <li key={title} className="flex flex-col rounded-2xl bg-white p-6 ring-1 ring-stone-200">
                 <Icon className="size-7 text-brand" aria-hidden />

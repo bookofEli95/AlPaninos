@@ -243,8 +243,7 @@ export default async function HomePage() {
                 Eat. Earn. Repeat.
               </h2>
               <p className="mt-5 max-w-md text-lg leading-8 text-stone-600">
-                10 points for every dollar you spend, plus a free welcome spin, a birthday treat, and rewards for
-                bringing friends.
+                10 points for every dollar you spend, plus a birthday treat and $5 for every friend you bring.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
@@ -442,15 +441,15 @@ const FALLBACK_TILES: Tile[] = [
     cta: "Join for Free",
   },
   {
-    key: "welcome",
+    key: "friends",
     tone: "gold",
-    eyebrow: "New here?",
-    value: "Free spin",
-    title: "A welcome prize",
-    text: "Create an account and get a free spin for a prize in the Al Panino's app.",
+    eyebrow: "Bring a friend",
+    value: "Give $5",
+    title: "Get $5 back",
+    text: "Friends save $5 on their first order of $15+, and you get $5 when they order.",
     terms: [],
-    href: "/join",
-    cta: "Get Started",
+    href: "/account",
+    cta: "Get Your Code",
   },
 ];
 

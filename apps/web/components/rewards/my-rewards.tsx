@@ -30,7 +30,7 @@ const shownTitle = (title: string) => (title === "Free Beverage" ? "Free Drink" 
 // Where a reward came from, from what the database wrote on it.
 function source(prize: Prize): string {
   const d = (prize.description ?? "").toLowerCase();
-  if (d.includes("welcome")) return "Welcome spin prize";
+  if (d.includes("welcome")) return "Your prize";
   if (d.includes("paninopoints")) return "From your points";
   if (d.includes("birthday")) return "Birthday treat";
   if (d.includes("friend")) return "Friend reward";
