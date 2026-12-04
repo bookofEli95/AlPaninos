@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
-import { Check, CupSoda, Droplets, Gift, Loader2, Lock, Popcorn, Sandwich, X } from "lucide-react";
+import { CakeSlice, Check, CupSoda, Gift, Loader2, Lock, Popcorn, Sandwich, X } from "lucide-react";
 import FoodPhoto from "@/components/food-photo";
 import { useModal } from "@/components/ordering/use-modal";
 import { useOrdering } from "@/components/ordering/ordering-provider";
@@ -15,10 +15,10 @@ import { ChallengeCard, useChallenges } from "./challenges";
 // Each points tier: the database's name for it (redeem_points_reward), a
 // short name for the tracker, and its picture.
 const TIER_INFO: Record<number, { key: string; short: string; Icon: ComponentType<{ className?: string }> }> = {
-  150: { key: "dip", short: "Dip", Icon: Droplets },
   300: { key: "beverage", short: "Drink", Icon: CupSoda },
-  600: { key: "specialty_side", short: "Side", Icon: Popcorn },
-  1200: { key: "sandwich", short: "Sandwich", Icon: Sandwich },
+  800: { key: "dessert", short: "Dessert", Icon: CakeSlice },
+  1000: { key: "specialty_fries", short: "Fries", Icon: Popcorn },
+  2000: { key: "mob_item", short: "Mob", Icon: Sandwich },
 };
 
 type Prize = { code: string; title: string; description: string | null; category_name: string; item_name_patterns: string[] | null; expires_at: string | null };
@@ -39,7 +39,7 @@ function source(prize: Prize): string {
 }
 
 // How far along the tracker the balance is: the four rewards sit at equal
-// steps (150, 300, 600, 1,200), so each step fills its own quarter.
+// steps (300, 800, 1,000, 2,000), so each step fills its own quarter.
 function trackFill(points: number): number {
   let previous = 0;
   for (let i = 0; i < REWARD_TIERS.length; i++) {
@@ -185,6 +185,7 @@ export default function MyRewards() {
                 </span>
                 <span className="min-w-0">
                   <span className="block font-bold leading-snug text-ink">{t.title}</span>
+                  <span className="block text-[13px] leading-5 text-stone-500">{t.detail}</span>
                   <span className="block text-[13px] font-semibold text-stone-500">
                     <span className="text-brand">{t.cost.toLocaleString("en-CA")}</span> points
                   </span>
@@ -365,6 +366,7 @@ export default function MyRewards() {
                   </span>
                   <span className="min-w-0">
                     <span className="block font-bold leading-snug text-ink">{t.title}</span>
+                    <span className="block text-[13px] leading-5 text-stone-500">{t.detail}</span>
                     <span className="block text-[13px] font-semibold text-stone-500">
                       <span className={can ? "text-brand" : ""}>{t.cost.toLocaleString("en-CA")}</span> points
                       {!can && points !== null && <span className="@md:hidden"> · {(t.cost - balance).toLocaleString("en-CA")} more to go</span>}

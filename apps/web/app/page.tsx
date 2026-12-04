@@ -435,7 +435,7 @@ const FALLBACK_TILES: Tile[] = [
     eyebrow: "PaninoPoints",
     value: "10 pts / $1",
     title: "Every order earns",
-    text: "Free dips, drinks, sides and sandwiches as you go.",
+    text: "Free drinks, desserts, fries and sandwiches as you go.",
     terms: [],
     href: "/join",
     cta: "Join for Free",

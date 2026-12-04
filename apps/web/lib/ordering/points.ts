@@ -2,11 +2,12 @@
 // subtotal, credited once the order is completed (award_points_on_completion).
 export const POINTS_PER_DOLLAR = 10;
 
+// The same costs as redeem_points_reward(); `detail` is what each covers.
 export const REWARD_TIERS = [
-  { cost: 150, title: "Free Dip", one: "a free dip" },
-  { cost: 300, title: "Free Drink", one: "a free drink" },
-  { cost: 600, title: "Free Specialty Side", one: "a free specialty side" },
-  { cost: 1200, title: "Free Signature Sandwich", one: "a free sandwich" },
+  { cost: 300, title: "Free Drink", one: "a free drink", detail: "Any drink" },
+  { cost: 800, title: "Free Dessert", one: "a free dessert", detail: "Seasonal cheesecake or tiramisu" },
+  { cost: 1000, title: "Free Specialty Fries", one: "free specialty fries", detail: "Greek, Philly and more" },
+  { cost: 2000, title: "Free Mob Item", one: "a free Mob item", detail: "Any sandwich from The Mob" },
 ] as const;
 
 export function pointsForSubtotal(subtotal: number): number {
@@ -33,7 +34,7 @@ export function pointsProgress(balance: number): { next: (typeof REWARD_TIERS)[n
 // rewards it unlocks, and the one after. The bar covers only the stretch
 // it's on -- from the last reward passed to the one it's heading for -- so
 // it shows real ground covered (people speed up as a reward gets close),
-// not 240 of 1,200.
+// not 240 of 2,000.
 export function pointsJourney(balance: number, earning: number) {
   const after = balance + earning;
   const unlocked = REWARD_TIERS.filter((t) => t.cost > balance && t.cost <= after);

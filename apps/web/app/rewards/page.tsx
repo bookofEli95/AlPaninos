@@ -8,7 +8,7 @@ import RewardsHeroActions from "@/components/rewards/rewards-hero-actions";
 export const metadata: Metadata = {
   alternates: { canonical: "/rewards" },
   title: "PaninoPoints Rewards",
-  description: "Join PaninoPoints, free: earn 10 points for every $1 at Al Panino's and redeem them for free dips, drinks, specialty sides and signature sandwiches.",
+  description: "Join PaninoPoints, free: earn 10 points for every $1 at Al Panino's and redeem them for free drinks, desserts, specialty fries and sandwiches from The Mob.",
 };
 
 const STEPS = [

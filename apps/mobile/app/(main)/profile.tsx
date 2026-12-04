@@ -48,19 +48,19 @@ const INK = '#1C1917';
 
 // Same costs and tiers as redeem_points_reward() (the panino_points
 // migration) -- the server is the source of truth, this is display only.
-// The track on the points card is drawn to scale: 150 sits an eighth of the
-// way along, 300 a quarter, 600 halfway, 1,200 at the end.
+// The track on the points card is drawn to scale: 300 sits 15% of the way
+// along, 800 at 40%, 1,000 halfway, 2,000 at the end.
 const REWARD_TIERS: {
   tier: string;
   cost: number;
   short: string;
-  title: string;
+  one: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { tier: 'dip', cost: 150, short: 'Free Dip', title: 'Free Dip', icon: 'water' },
-  { tier: 'beverage', cost: 300, short: 'Free Drink', title: 'Free Beverage', icon: 'cafe' },
-  { tier: 'specialty_side', cost: 600, short: 'Free Side', title: 'Free Specialty Side', icon: 'fast-food' },
-  { tier: 'sandwich', cost: 1200, short: 'Sandwich', title: 'Free Signature Sandwich', icon: 'restaurant' },
+  { tier: 'beverage', cost: 300, short: 'Drink', one: 'a free drink', icon: 'cafe' },
+  { tier: 'dessert', cost: 800, short: 'Dessert', one: 'a free dessert', icon: 'ice-cream' },
+  { tier: 'specialty_fries', cost: 1000, short: 'Fries', one: 'free specialty fries', icon: 'fast-food' },
+  { tier: 'mob_item', cost: 2000, short: 'Mob Item', one: 'a free Mob item', icon: 'restaurant' },
 ];
 const TOP_TIER = REWARD_TIERS[REWARD_TIERS.length - 1].cost;
 
@@ -392,7 +392,7 @@ export default function ProfileScreen() {
   // Spending points can't be undone, so it asks first.
   const [redeemingTier, setRedeemingTier] = useState<string | null>(null);
   const handleRedeemTier = (tier: (typeof REWARD_TIERS)[number]) => {
-    Alert.alert(`Get a ${tier.title}?`, `This uses ${tier.cost.toLocaleString()} of your PaninoPoints.`, [
+    Alert.alert(`Get ${tier.one}?`, `This uses ${tier.cost.toLocaleString()} of your PaninoPoints.`, [
       { text: 'Not Now', style: 'cancel' },
       {
         text: 'Redeem',
@@ -481,7 +481,7 @@ export default function ProfileScreen() {
   const nextTier = REWARD_TIERS.find((t) => t.cost > points);
   const trackFill = Math.min(points / TOP_TIER, 1);
   const pointsLine = nextTier
-    ? `${(nextTier.cost - points).toLocaleString()} more points for a ${nextTier.short.toLowerCase()}`
+    ? `${(nextTier.cost - points).toLocaleString()} more points for ${nextTier.one}`
     : 'Every reward unlocked -- treat yourself!';
 
   const phoneLabel = profile?.phone

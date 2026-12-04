@@ -8,13 +8,13 @@ export function pointsForSubtotal(subtotal: number): number {
 
 // Same costs as redeem_points_reward() and the Deals screen's tiers.
 const REWARD_TIERS = [
-  { cost: 1200, one: 'a free sandwich', many: (n: number) => `${n} free sandwiches` },
-  { cost: 600, one: 'a free specialty side', many: (n: number) => `${n} free specialty sides` },
+  { cost: 2000, one: 'a free Mob item', many: (n: number) => `${n} free Mob items` },
+  { cost: 1000, one: 'free specialty fries', many: (n: number) => `${n} free specialty fries` },
+  { cost: 800, one: 'a free dessert', many: (n: number) => `${n} free desserts` },
   { cost: 300, one: 'a free drink', many: (n: number) => `${n} free drinks` },
-  { cost: 150, one: 'a free dip', many: (n: number) => `${n} free dips` },
 ];
 // The cheapest reward -- a balance at least this has something to redeem.
-export const FIRST_REWARD_POINTS = 150;
+export const FIRST_REWARD_POINTS = 300;
 
 // What a points balance buys at the biggest tier it reaches, e.g.
 // "2 free sandwiches" -- null below the cheapest reward, and just "plenty of

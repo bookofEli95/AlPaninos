@@ -22,7 +22,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
             </li>
             <li className="flex items-center gap-3">
               <Gift className="size-5 text-gold" aria-hidden />
-              Free dips, drinks, sides and sandwiches
+              Free drinks, desserts, fries and sandwiches
             </li>
             <li className="flex items-center gap-3">
               <Sparkles className="size-5 text-gold" aria-hidden />
