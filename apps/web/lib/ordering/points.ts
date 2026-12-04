@@ -28,3 +28,18 @@ export function pointsProgress(balance: number): { next: (typeof REWARD_TIERS)[n
   const prevCost = [...REWARD_TIERS].reverse().find((t) => t.cost <= balance)?.cost ?? 0;
   return { next, ratio: (balance - prevCost) / (next.cost - prevCost) };
 }
+
+// What an order does for someone's points: the balance after it, the
+// rewards it unlocks, and the one after. The bar covers only the stretch
+// it's on -- from the last reward passed to the one it's heading for -- so
+// it shows real ground covered (people speed up as a reward gets close),
+// not 240 of 1,200.
+export function pointsJourney(balance: number, earning: number) {
+  const after = balance + earning;
+  const unlocked = REWARD_TIERS.filter((t) => t.cost > balance && t.cost <= after);
+  const next = REWARD_TIERS.find((t) => t.cost > after) ?? null;
+  const goal = unlocked.length ? unlocked[unlocked.length - 1] : next;
+  const from = [...REWARD_TIERS].reverse().find((t) => t.cost <= balance)?.cost ?? 0;
+  const share = (n: number) => (goal ? Math.min(1, Math.max(0, (n - from) / (goal.cost - from))) : 1);
+  return { after, unlocked, next, goal, had: share(balance), reach: share(after) };
+}

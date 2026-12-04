@@ -13,13 +13,17 @@ export const metadata: Metadata = {
 
 const STEPS = [
   { Icon: ShoppingBag, title: "Order", text: "Order on the website or in the app while signed in." },
-  { Icon: Star, title: "Earn", text: "10 points for every $1, added once your order is picked up or delivered." },
+  { Icon: Star, title: "Earn", text: "10 points for every $1, plus bonus points from challenges, added once your order is picked up or delivered." },
   { Icon: Gift, title: "Redeem", text: "Swap points for free food and add it to your next order." },
 ];
 
 const FAQ = [
   { q: "How many points do I earn?", a: "10 PaninoPoints for every $1 of your order before tax, on pickup, delivery and catering orders." },
   { q: "When do my points arrive?", a: "As soon as the store marks your order picked up or delivered." },
+  {
+    q: "What are challenges?",
+    a: "Small goals for bonus points, like ordering on a Tuesday and a Wednesday in the same week. Your progress shows on this page, and the bonus is added on its own when the order that finishes one is picked up. New ones start every week or month.",
+  },
   { q: "Can I earn as a guest?", a: "Verify your email at checkout and the points are saved to your email. Add a password afterwards to keep them and sign in anywhere." },
   { q: "How do I use a reward?", a: "Redeem it here or in the app, pick your free item, and it goes into your order at $0, options included." },
 ];

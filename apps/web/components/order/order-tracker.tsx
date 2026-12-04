@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, ChefHat, Clock, CreditCard, FileText, Loader2, LifeBuoy, MapPin, Navigation, PackageCheck, Phone, ReceiptText, Sparkles, Store, Truck, XCircle } from "lucide-react";
+import { Check, ChefHat, Clock, CreditCard, FileText, Loader2, LifeBuoy, MapPin, Navigation, PackageCheck, Phone, ReceiptText, Store, Truck, XCircle } from "lucide-react";
 import { browserSupabase, useSession } from "@/lib/browser-supabase";
 import KeepPointsCard from "@/components/account/keep-points-card";
+import OrderRewards from "./order-rewards";
 import { clockTime, etaLine, formatDayAndTime } from "@/lib/ordering/timing";
 import { pointsForSubtotal } from "@/lib/ordering/points";
 import { optionSummary } from "@/components/ordering/cart-lines";
@@ -42,6 +43,7 @@ type Order = {
   status: string;
   order_type: "pickup" | "delivery";
   delivery_address: string | null;
+  user_id?: string | null;
   requested_ready_at: string | null;
   estimated_ready_at: string | null;
   ready_at: string | null;
@@ -367,14 +369,6 @@ export default function OrderTracker({ id, placed: justPlaced }: { id: string; p
                   {order.catering_notes && <p className="mt-1.5 whitespace-pre-line">{order.catering_notes}</p>}
                 </div>
               )}
-              {isMember && !passwordless && !cancelled && (
-                <p className="mt-4 flex items-center gap-2 rounded-lg bg-cream p-3 text-[14px] text-ink">
-                  <Sparkles className="size-4 text-brand" aria-hidden />
-                  {order.status === "completed"
-                    ? `${points.toLocaleString("en-CA")} PaninoPoints added to your account.`
-                    : `${points.toLocaleString("en-CA")} PaninoPoints land in your account once it's ${order.order_type === "delivery" ? "delivered" : "picked up"}.`}
-                </p>
-              )}
             </section>
           </div>
 
@@ -410,6 +404,10 @@ export default function OrderTracker({ id, placed: justPlaced }: { id: string; p
                   )}
                 </div>
               </section>
+            )}
+            {/* A member's points and challenges, for this order. */}
+            {isMember && !passwordless && !cancelled && user && (!order.user_id || order.user_id === user.id) && (
+              <OrderRewards order={order} userId={user.id} points={points} />
             )}
             <Link href={`/support?order=${order.id}`} className="flex items-center gap-3 rounded-2xl bg-white p-5 ring-1 ring-stone-200 transition hover:ring-brand">
               <LifeBuoy className="size-6 text-brand" aria-hidden />

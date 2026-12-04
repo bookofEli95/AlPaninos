@@ -10,6 +10,7 @@ import { browserSupabase, useSession } from "@/lib/browser-supabase";
 import { getCart, useCart } from "@/lib/cart";
 import { REWARD_TIERS } from "@/lib/ordering/points";
 import { money } from "@/lib/format";
+import { ChallengeCard, useChallenges } from "./challenges";
 
 // Each points tier: the database's name for it (redeem_points_reward), a
 // short name for the tracker, and its picture.
@@ -147,6 +148,8 @@ export default function MyRewards() {
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<Prize | null>(null);
+  // This week's / month's challenges (with progress, for a member).
+  const challenges = useChallenges(ready ? (user?.id ?? "guest") : null);
 
   const load = useCallback(async (userId: string) => {
     const supabase = browserSupabase();
@@ -190,6 +193,16 @@ export default function MyRewards() {
             );
           })}
         </ul>
+        {!!challenges?.length && (
+          <div>
+            <p className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Plus bonus challenges</p>
+            <ul className="mt-3 grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
+              {challenges.map((c) => (
+                <ChallengeCard key={c.id} c={c} member={false} />
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-col items-start gap-4 rounded-2xl bg-ink p-6 text-white @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:p-7">
           <p className="text-[17px] leading-7 text-stone-300">
             <strong className="text-white">Every $1 earns 10 points.</strong> Join free to start, or sign in to see your points and redeem them here.
@@ -314,6 +327,21 @@ export default function MyRewards() {
                 </li>
               );
             })}
+          </ul>
+        </section>
+      )}
+
+      {/* ---- Challenges: bonus points for coming back -------------------- */}
+      {!!challenges?.length && (
+        <section aria-label="Challenges">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Challenges</h3>
+            <p className="text-[13px] text-stone-500">Bonus points on top of your 10 per $1. Orders count once they&apos;re picked up.</p>
+          </div>
+          <ul className="mt-3 grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
+            {challenges.map((c) => (
+              <ChallengeCard key={c.id} c={c} />
+            ))}
           </ul>
         </section>
       )}
