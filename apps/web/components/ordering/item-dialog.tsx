@@ -344,7 +344,10 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
                         : unavailable
                         ? "Unavailable"
                         : missing && showErrors
-                        ? `Choose ${missing.name}`
+                        ? // "Choose Your Side" already says it.
+                          /^choose\b/i.test(missing.name)
+                          ? missing.name
+                          : `Choose ${missing.name}`
                         : editing
                         ? "Update Order"
                         : claim
