@@ -12,13 +12,13 @@ import { REWARD_TIERS } from "@/lib/ordering/points";
 import { money } from "@/lib/format";
 import { ChallengeCard, useChallenges } from "./challenges";
 
-// Each points tier: the database's name for it (redeem_points_reward), a
-// short name for the tracker, and its picture.
+// Each points tier: the database's name for it (redeem_points_reward), its
+// name on the tracker ("Free" + short), and its picture.
 const TIER_INFO: Record<number, { key: string; short: string; Icon: ComponentType<{ className?: string }> }> = {
   300: { key: "beverage", short: "Drink", Icon: CupSoda },
   800: { key: "dessert", short: "Dessert", Icon: CakeSlice },
   1000: { key: "specialty_fries", short: "Fries", Icon: Popcorn },
-  2000: { key: "mob_item", short: "Mob", Icon: Sandwich },
+  2000: { key: "mob_item", short: "Mob Item", Icon: Sandwich },
 };
 
 type Prize = { code: string; title: string; description: string | null; category_name: string; item_name_patterns: string[] | null; expires_at: string | null };
@@ -38,25 +38,42 @@ function source(prize: Prize): string {
   return prize.description?.trim() || "Reward";
 }
 
-// How far along the tracker the balance is: the four rewards sit at equal
-// steps (300, 800, 1,000, 2,000), so each step fills its own quarter.
+// The tracker: each reward sits in the middle of its own column, so its
+// name can sit centered under it, and the track runs from the left edge
+// (no points) to the last reward. Where each reward is along the track, and
+// how much of the track the balance fills -- the stretch between two
+// rewards fills as the points between them come in.
+const TRACK_END = (REWARD_TIERS.length - 0.5) / REWARD_TIERS.length;
+const stopAt = (i: number) => (i + 0.5) / (REWARD_TIERS.length - 0.5);
 function trackFill(points: number): number {
-  let previous = 0;
+  let cost0 = 0;
+  let at0 = 0;
   for (let i = 0; i < REWARD_TIERS.length; i++) {
-    const cost = REWARD_TIERS[i].cost;
-    if (points < cost) return ((i + (points - previous) / (cost - previous)) / REWARD_TIERS.length) * 100;
-    previous = cost;
+    const { cost } = REWARD_TIERS[i];
+    if (points < cost) return (at0 + ((points - cost0) / (cost - cost0)) * (stopAt(i) - at0)) * 100;
+    cost0 = cost;
+    at0 = stopAt(i);
   }
   return 100;
 }
 
-// One line under the balance: what they can get now, and what's next.
-function nextLine(points: number): string {
+// Beside the balance: what's next, and how far -- or that it's all theirs.
+function NextUp({ points }: { points: number }) {
   const affordable = [...REWARD_TIERS].reverse().find((t) => points >= t.cost);
   const next = REWARD_TIERS.find((t) => points < t.cost);
-  if (!next) return "Enough for any reward. Treat yourself.";
-  const toGo = `${(next.cost - points).toLocaleString("en-CA")} more for ${next.one}.`;
-  return affordable ? `Enough for ${affordable.one} now. ${toGo}` : `${toGo[0].toUpperCase()}${toGo.slice(1)}`;
+  if (!next) {
+    return (
+      <>
+        <strong className="text-white">Every reward unlocked.</strong> Treat yourself.
+      </>
+    );
+  }
+  return (
+    <>
+      {affordable && <>Enough for {affordable.one} now. </>}
+      <strong className="text-white">{(next.cost - points).toLocaleString("en-CA")} more</strong> for {next.one}.
+    </>
+  );
 }
 
 // Choose the free item for a reward: what it covers at the order's store.
@@ -252,32 +269,85 @@ export default function MyRewards() {
   return (
     <div className="@container space-y-8">
       {/* ---- The balance, and the road to each reward ------------------ */}
-      <div className="rounded-2xl bg-ink p-6 text-white @2xl:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-2">
+      <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white @2xl:p-8">
+        {/* A warm glow in the corner. */}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(255,199,44,0.14),transparent_60%)]" aria-hidden />
+        <div className="relative flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
           <div>
             <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-gold">Your PaninoPoints</p>
             <p className="mt-1 font-display text-5xl font-extrabold leading-none tabular-nums @2xl:text-6xl">{points === null ? "..." : balance.toLocaleString("en-CA")}</p>
           </div>
-          {points !== null && <p className="max-w-sm text-[15px] text-stone-300 @2xl:text-right">{nextLine(balance)}</p>}
+          {points !== null && (
+            <p className="max-w-sm text-[15px] leading-6 text-stone-300 @2xl:text-right">
+              <NextUp points={balance} />
+            </p>
+          )}
         </div>
-        <div className="mt-7" aria-hidden>
-          <div className="relative h-2.5 rounded-full bg-white/10">
-            <div className="absolute inset-y-0 left-0 rounded-full bg-gold transition-[width] duration-700" style={{ width: `${points === null ? 0 : trackFill(balance)}%` }} />
-            {REWARD_TIERS.map((t, i) => (
-              <span
-                key={t.cost}
-                className={`absolute top-1/2 size-4 -translate-x-full -translate-y-1/2 rounded-full ring-4 ring-ink ${balance >= t.cost ? "bg-gold" : "bg-stone-600"}`}
-                style={{ left: `${((i + 1) / REWARD_TIERS.length) * 100}%` }}
-              />
-            ))}
+
+        {/* The road to each reward. */}
+        <div className="relative mt-8 @2xl:mt-10">
+          <div className="absolute left-0 top-5 h-2 -translate-y-1/2 rounded-full bg-white/10" style={{ right: `${(1 - TRACK_END) * 100}%` }} aria-hidden>
+            {(() => {
+              const fill = points === null ? 0 : trackFill(balance);
+              return (
+                <>
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-gold/60 to-gold shadow-[0_0_14px_rgba(255,199,44,0.45)] transition-[width] duration-1000 ease-out"
+                    style={{ width: `${fill}%` }}
+                  />
+                  {/* Where they are, between two rewards (on a phone the
+                      stretches between them are too short for it). */}
+                  {fill > 0 && fill < 100 && (
+                    <span
+                      className="absolute top-1/2 hidden size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,199,44,0.35)] transition-[left] duration-1000 ease-out @2xl:block"
+                      style={{ left: `${fill}%` }}
+                    />
+                  )}
+                </>
+              );
+            })()}
           </div>
-          <ol className="mt-3 grid grid-cols-4 text-right text-[12px] leading-tight">
-            {REWARD_TIERS.map((t) => (
-              <li key={t.cost} className={balance >= t.cost ? "text-white" : "text-stone-500"}>
-                <span className="block font-extrabold tabular-nums">{t.cost.toLocaleString("en-CA")}</span>
-                <span className="block">{TIER_INFO[t.cost].short}</span>
-              </li>
-            ))}
+          <ol className="relative grid grid-cols-4">
+            {REWARD_TIERS.map((t) => {
+              const { short, Icon } = TIER_INFO[t.cost];
+              const reached = points !== null && balance >= t.cost;
+              const next = points !== null && !reached && REWARD_TIERS.find((x) => balance < x.cost) === t;
+              return (
+                <li key={t.cost} className="flex flex-col items-center px-0.5 text-center">
+                  <span className="relative flex size-10 items-center justify-center">
+                    {next && <span className="absolute inset-0 rounded-full bg-gold/30 motion-safe:animate-ping" aria-hidden />}
+                    <span
+                      className={`relative flex size-10 items-center justify-center rounded-full ring-4 ring-ink transition-colors ${
+                        reached
+                          ? "bg-gold text-ink shadow-[0_0_18px_rgba(255,199,44,0.45)]"
+                          : next
+                          ? "bg-ink text-gold outline outline-2 -outline-offset-2 outline-gold"
+                          : "bg-stone-800 text-stone-500"
+                      }`}
+                    >
+                      <Icon className="size-[18px]" aria-hidden />
+                      {reached && (
+                        <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-white text-ink ring-2 ring-ink" aria-hidden>
+                          <Check className="size-2.5" strokeWidth={4} />
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span
+                    className={`mt-3 text-[10px] font-extrabold uppercase leading-tight tracking-[0.04em] @xs:text-[11px] @xs:tracking-[0.08em] @2xl:text-[12px] ${
+                      reached || next ? "text-white" : "text-stone-400"
+                    }`}
+                  >
+                    <span className="block @2xl:inline">Free </span>
+                    <span className="block whitespace-nowrap @2xl:inline">{short}</span>
+                  </span>
+                  <span className={`mt-1 whitespace-nowrap text-[11px] font-semibold tabular-nums @xs:text-[12px] ${reached ? "text-gold" : next ? "text-stone-300" : "text-stone-500"}`}>
+                    {t.cost.toLocaleString("en-CA")} pts
+                    <span className="sr-only">{reached ? ", unlocked" : `, ${(t.cost - balance).toLocaleString("en-CA")} to go`}</span>
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         </div>
       </div>
