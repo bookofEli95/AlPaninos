@@ -52,11 +52,11 @@ export default function ItemCard({
         )}
       </div>
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <h3 id={`${idBase}-name`} className="font-display text-[16px] font-extrabold leading-snug text-ink sm:text-[17px]">
+        <h3 id={`${idBase}-name`} className="font-display text-[18px] font-extrabold uppercase leading-tight tracking-[0.02em] text-ink sm:text-[20px]">
           {item.name}
         </h3>
         {!!description && (
-          <p id={`${idBase}-desc`} className="mt-1.5 line-clamp-2 text-[13px] leading-5 text-stone-500 sm:text-[14px]">
+          <p id={`${idBase}-desc`} className="mt-1.5 line-clamp-2 text-[12px] leading-[18px] text-stone-500 sm:text-[13px] sm:leading-5">
             {description}
           </p>
         )}
