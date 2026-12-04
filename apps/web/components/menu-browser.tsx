@@ -157,7 +157,7 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
                       item={item}
                       priority={sectionIndex === 0 && i < 3}
                       sizes="(min-width: 1280px) 280px, (min-width: 768px) 30vw, 50vw"
-                      // Drinks and extras: straight into the order, no pop-up.
+                      // Drinks and sauces: straight into the order, no pop-up.
                       quickAdd={isQuickAdd(category.name) ? { category, store: { id: item.location_id, name: storeName } } : undefined}
                     />
                   ))}

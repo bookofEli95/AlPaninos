@@ -93,7 +93,7 @@ export default function MenuScreen() {
     return map;
   }, [menuData]);
 
-  const isSimpleCategoryName = (name?: string) => name === 'Extras' || name === 'Drinks';
+  const isSimpleCategoryName = (name?: string) => name === 'Sauces' || name === 'Extras' || name === 'Drinks';
 
   // Catering lives behind its own banner rather than a grid tile -- the
   // grid sizes its tiles to fill the screen, so a 7th category would squeeze

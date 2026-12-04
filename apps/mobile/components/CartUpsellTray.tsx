@@ -49,7 +49,7 @@ export default function CartUpsellTray({
         .from('menu_categories')
         .select('id, name')
         .eq('location_id', locationId)
-        .in('name', ['Sides', 'Extras', 'Drinks', ...SANDWICH_CATEGORY_NAMES]);
+        .in('name', ['Sides', 'Desserts', 'Sauces', 'Extras', 'Drinks', ...SANDWICH_CATEGORY_NAMES]);
       if (catError) throw catError;
 
       const categoryNameById = Object.fromEntries((categories || []).map((c) => [c.id, c.name]));

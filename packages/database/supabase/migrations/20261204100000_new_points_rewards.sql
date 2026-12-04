@@ -1,6 +1,7 @@
 -- The PaninoPoints rewards, new list:
 --     300  Free Drink (the database's "Free Beverage")   -- unchanged
---     800  Free Dessert: Al's Seasonal Cheesecake or Al's Tiramisu
+--     800  Free Dessert: Al's Seasonal Cheesecake or Al's Tiramisu (the
+--          Desserts section, sauces_and_desserts)
 --   1,000  Free Specialty Fries: Greek, Philly, Fries N Gravy, Pulled Pork
 --          or Jalapeño Popper Fries
 --   2,000  Free Mob Item: any sandwich from The Mob
@@ -36,13 +37,13 @@ BEGIN
     reward_category_name := 'Drinks'; reward_item_patterns := NULL; reward_max_discount := 5.00;
   ELSIF p_tier = 'dessert' THEN
     cost := 800; reward_title := 'Free Dessert';
-    reward_category_name := 'Sides';
+    reward_category_name := 'Desserts';
     -- The cheesecake changes with the seasons: whatever cheesecake and
     -- tiramisu the menu has when it's redeemed, plus the names they've had.
     SELECT array_agg(DISTINCT n) INTO reward_item_patterns FROM (
       SELECT trim(m.name) AS n
       FROM public.menu_items m JOIN public.menu_categories c ON c.id = m.category_id
-      WHERE c.name = 'Sides' AND NOT m.is_catering
+      WHERE c.name = 'Desserts' AND NOT m.is_catering
         AND (m.name ILIKE '%cheesecake%' OR m.name ILIKE '%tiramisu%')
       UNION
       SELECT unnest(ARRAY['Al''s Seasonal Cheesecake', 'Al''s Toasted Coconut Cheesecake', 'Al''s Tiramisu'])

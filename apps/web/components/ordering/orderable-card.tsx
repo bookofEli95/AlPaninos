@@ -15,7 +15,7 @@ type CardProps = Omit<Parameters<typeof ItemCard>[0], "idBase">;
 // hear its name, price and "Add to Order" (the card's own words), then the
 // description.
 //
-// With `quickAdd` (drinks and extras, which have nothing to choose) a click
+// With `quickAdd` (drinks and sauces, which have nothing to choose) a click
 // puts one straight in the order, like the app, and once it's there the
 // button becomes a - 2 + counter.
 export default function OrderableCard({

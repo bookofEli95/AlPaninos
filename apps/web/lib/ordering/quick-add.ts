@@ -1,9 +1,9 @@
 import type { CartLine } from "@/lib/cart";
 
-// Drinks and extras have nothing to choose, so (as in the app) they go
+// Drinks and sauces have nothing to choose, so (as in the app) they go
 // straight into the order -- no pop-up -- and their card turns into a
-// - 2 + counter.
-const QUICK_ADD_CATEGORIES = ["Extras", "Drinks"];
+// - 2 + counter. ("Extras" is the sauces' old name.)
+const QUICK_ADD_CATEGORIES = ["Sauces", "Extras", "Drinks"];
 
 export const isQuickAdd = (categoryName?: string | null) => !!categoryName && QUICK_ADD_CATEGORIES.includes(categoryName);
 

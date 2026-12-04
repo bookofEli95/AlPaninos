@@ -36,7 +36,7 @@ export default function MenuCategoryScreen() {
   }, [locationId, router]);
   useBackHandler(goBackToGrid);
 
-  const isSimpleCategory = categoryName === 'Extras' || categoryName === 'Drinks';
+  const isSimpleCategory = categoryName === 'Sauces' || categoryName === 'Extras' || categoryName === 'Drinks';
 
   const { data: items, isLoading, error } = useQuery({
     queryKey: ['menuCategoryItems', categoryId],
