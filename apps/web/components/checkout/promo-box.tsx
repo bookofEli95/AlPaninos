@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Tag, X } from "lucide-react";
+import { Loader2, Lock, Tag, X } from "lucide-react";
 import { browserSupabase } from "@/lib/browser-supabase";
 import { cart, type CartState } from "@/lib/cart";
-import { appliedPromoFromRow, promoValue, type PromoRow } from "@/lib/ordering/promo";
+import { appliedPromoFromRow, evaluatePromo, promoValue, type PromoRow } from "@/lib/ordering/promo";
 import { money } from "@/lib/format";
 import { isDealUsed, useUsedDealCodes } from "@/lib/ordering/used-deals";
 
 // A typed code (a deal's, or a friend's referral code for accounts), the
-// applied one with what it's doing right now, and the deals on offer to
-// apply with a click.
+// applied one with what it's doing right now, and the deals on offer. Each
+// deal is checked against the order as it is: the ones that work now come
+// first, say what they save, and apply with a tap (the one that saves the
+// most marked "Best deal"); one that's unlocked and only waiting for its
+// free items ("2 free pops") can be applied too; the rest are locked and
+// say what's missing ("Add $54.20 more").
 export default function PromoBox({
   c,
   discount,
@@ -88,9 +92,21 @@ export default function PromoBox({
     }
   };
 
-  // Not the one that's on, and not one they've already used.
+  // Not the one that's on, and not one they've already used -- each with
+  // what it'd do for this order (free reward items don't count toward a
+  // deal, as in cartTotals).
   const used = useUsedDealCodes();
-  const others = offers.filter((o) => o.code.toLowerCase() !== c.promo?.code.toLowerCase() && !isDealUsed(o, used)).slice(0, 4);
+  const paid = c.lines.filter((l) => !l.rewardCode);
+  const rank = (x: { check: { discount: number; addFree?: boolean } }) => (x.check.discount > 0 ? 0 : x.check.addFree ? 1 : 2);
+  const others = offers
+    .filter((o) => o.code.toLowerCase() !== c.promo?.code.toLowerCase() && !isDealUsed(o, used))
+    .map((row) => ({ row, check: evaluatePromo(paid, appliedPromoFromRow(row), c.mode, c.storeId) }))
+    .sort((a, b) => rank(a) - rank(b) || b.check.discount - a.check.discount)
+    .slice(0, 4);
+  // "Best deal": the one that saves the most, when there's a choice -- or
+  // when it saves more than the one that's on.
+  const ready = others.filter((x) => x.check.discount > 0);
+  const best = ready.length && (ready.length > 1 || (c.promo && ready[0].check.discount > discount)) ? ready[0].row.code : null;
 
   return (
     <div>
@@ -129,22 +145,49 @@ export default function PromoBox({
       {others.length > 0 && (
         <div className="mt-4">
           <p className="text-xs font-bold uppercase tracking-wide text-stone-500">{c.promo ? "Or swap for" : "Deals you can use"}</p>
-          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-            {others.map((o) => {
-              const applied = appliedPromoFromRow(o);
+          {/* grid-cols-1: a long deal name wraps instead of pushing its tile wider than the screen. */}
+          <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {others.map(({ row: o, check }) => {
+              const value = promoValue(appliedPromoFromRow(o));
+              const usable = check.discount > 0 || !!check.addFree;
+              const isBest = best === o.code;
               return (
-                <li key={o.code}>
-                  <button
-                    type="button"
-                    onClick={() => apply(o).catch((err) => setError(err.message))}
-                    className="group flex w-full items-center gap-3 rounded-xl border border-dashed border-stone-300 bg-white p-3 text-left transition hover:border-brand"
-                  >
-                    <span className="shrink-0 rounded-md bg-brand px-2 py-1.5 text-center text-[11px] font-extrabold leading-tight text-white">{promoValue(applied)}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-bold text-ink">{o.title}</span>
-                      <span className="block text-[12px] font-semibold uppercase tracking-wide text-brand group-hover:underline">Apply</span>
+                <li key={o.code} className="relative">
+                  {isBest && (
+                    <span className="absolute -top-2 right-3 z-10 rounded-full bg-gold px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-ink shadow-sm">
+                      Best deal
                     </span>
-                  </button>
+                  )}
+                  {usable ? (
+                    <button
+                      type="button"
+                      onClick={() => apply(o).catch((err) => setError(err.message))}
+                      className={`group flex h-full w-full items-center gap-3 rounded-xl border bg-white p-3 text-left transition hover:border-brand ${
+                        isBest ? "border-gold ring-1 ring-gold" : "border-dashed border-stone-300"
+                      }`}
+                    >
+                      <span className="shrink-0 rounded-md bg-brand px-2 py-1.5 text-center text-[11px] font-extrabold leading-tight text-white">{value}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 block text-[14px] font-bold leading-snug text-ink">{o.title}</span>
+                        <span className="block text-[12px] font-semibold text-brand">
+                          {check.discount > 0 ? <>Saves {money(check.discount)}</> : check.short}
+                          <span className="uppercase tracking-wide group-hover:underline"> · Apply</span>
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    // Not yet: what's missing, and no tap.
+                    <div className="flex h-full w-full items-center gap-3 rounded-xl border border-dashed border-stone-200 bg-stone-50 p-3">
+                      <span className="shrink-0 rounded-md bg-stone-300 px-2 py-1.5 text-center text-[11px] font-extrabold leading-tight text-white">{value}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 block text-[14px] font-bold leading-snug text-stone-500">{o.title}</span>
+                        <span className="flex items-center gap-1 text-[12px] font-semibold text-stone-500">
+                          <Lock className="size-3 shrink-0" aria-hidden />
+                          {check.short}
+                        </span>
+                      </span>
+                    </div>
+                  )}
                 </li>
               );
             })}

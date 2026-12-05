@@ -891,7 +891,8 @@ export default function Checkout({
           </div>
         </dl>
         <div className="border-t border-stone-200 bg-cream/60 px-6 py-5">
-          {!c.lines.length ? null : isMember && !verifiedEmail ? (
+          {/* An order that earns nothing (all free rewards) says nothing about points. */}
+          {!c.lines.length || pointsForSubtotal(totals.subtotal) === 0 ? null : isMember && !verifiedEmail ? (
             <p className="mb-4 flex items-start gap-2 text-[14px] text-ink">
               <Sparkles className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
               <span>
