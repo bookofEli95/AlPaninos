@@ -222,13 +222,23 @@ async function chargeOnCloverOrder(privateToken: string, input: ChargeInput): Pr
   const code = cloverCode(res.body);
   if (res.ok) {
     await saveCloverOrder(order.id, cloverId).catch(() => {});
-    const paid = await cloverOrderPayment(store, cloverId).catch((e) => (console.error('Clover payment check:', e), null));
-    if (!paid?.paid) {
+    // Clover's own answer to the payment is what counts: "paid" is paid.
+    // The order on the register is read for the card it was paid with --
+    // and, only when that answer isn't "paid", for whether it's paid. (It
+    // can lag behind the payment, or the register key may not be allowed
+    // to read it: a paid order was once left "not sure" that way.)
+    const saidPaid = res.body?.status === 'paid' || res.body?.paid === true;
+    const onRegister = await cloverOrderPayment(store, cloverId).catch((e) => (console.error('Clover payment check:', e), null));
+    if (!saidPaid && !onRegister?.paid) {
       console.error('Clover took the payment request but the order is not paid:', res.status, JSON.stringify(res.body?.status ?? null));
       return { outcome: 'unknown' };
     }
     if (store.print && !order.is_catering) await printCloverOrder(store, cloverId).catch((e) => console.error('Clover print:', e));
-    return { outcome: 'approved', ref: String(paid.ref ?? res.body?.charge ?? res.body?.id ?? cloverId), card: paid.card ?? cloverCard(res.body?.source) };
+    return {
+      outcome: 'approved',
+      ref: String(onRegister?.ref ?? res.body?.charge ?? res.body?.id ?? cloverId),
+      card: onRegister?.card ?? cloverCard(res.body?.source),
+    };
   }
   console.error('Clover order payment not approved:', res.status, code, String(res.body?.error?.message ?? res.body?.message ?? ''));
   if (res.status === 402) {
