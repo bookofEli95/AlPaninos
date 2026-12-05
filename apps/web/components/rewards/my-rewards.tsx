@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
-import { CakeSlice, Check, CupSoda, Gift, Loader2, Lock, Popcorn, Sandwich, X } from "lucide-react";
+import { CakeSlice, Check, CupSoda, Gift, Loader2, Popcorn, Sandwich, X } from "lucide-react";
 import FoodPhoto from "@/components/food-photo";
 import { useModal } from "@/components/ordering/use-modal";
 import { useOrdering } from "@/components/ordering/ordering-provider";
@@ -151,11 +151,232 @@ function RewardPicker({ prize, onClose }: { prize: Prize; onClose: () => void })
   );
 }
 
-// PaninoPoints for a signed-in member: the balance and how close the next
-// reward is, every reward they hold (points, the welcome spin, a birthday
-// treat) ready to add to the order, and the points rewards to redeem --
-// each asks first, so a stray tap never spends points. Sized by the space
-// it's given (the Rewards page, or the Account page's column).
+// A part of the rewards below the points card: a small heading, a note.
+function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">{title}</h3>
+        {note && <p className="text-[13px] text-stone-500">{note}</p>}
+      </div>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+// Everything about points in one place: the balance and what's next, the
+// road to each reward -- and, under each reward on the road, redeeming it
+// (or how far off it is). Redeem asks first, right in the card, so a stray
+// tap never spends points. With no balance (`null`, not signed in): what
+// each reward is, and joining.
+function PointsCard({
+  balance,
+  asking = null,
+  busy = null,
+  error = null,
+  onAsk,
+  onCancel,
+  onRedeem,
+}: {
+  balance: number | null | undefined;
+  asking?: number | null;
+  busy?: number | null;
+  error?: string | null;
+  onAsk?: (cost: number) => void;
+  onCancel?: () => void;
+  onRedeem?: (cost: number) => void;
+}) {
+  const guest = balance === null && !onRedeem;
+  const known = typeof balance === "number";
+  const pts = balance ?? 0;
+  const fill = known ? trackFill(pts) : 0;
+  const nextTier = known ? REWARD_TIERS.find((x) => pts < x.cost) : undefined;
+  const confirming = REWARD_TIERS.find((t) => t.cost === asking);
+  return (
+    <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white @2xl:p-8">
+      {/* A warm glow in the corner. */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(255,199,44,0.14),transparent_60%)]" aria-hidden />
+
+      <div className="relative flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+        {guest ? (
+          <div>
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-gold">PaninoPoints</p>
+            <p className="mt-2 font-display text-4xl font-extrabold leading-tight @2xl:text-5xl">Every $1 earns 10 points.</p>
+          </div>
+        ) : (
+          <div>
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-gold">Your PaninoPoints</p>
+            <p className="mt-1 font-display text-5xl font-extrabold leading-none tabular-nums @2xl:text-6xl">{known ? pts.toLocaleString("en-CA") : "..."}</p>
+          </div>
+        )}
+        {guest ? (
+          <p className="max-w-sm text-[15px] leading-6 text-stone-300 @2xl:text-right">Free to join. Your points add up to free food.</p>
+        ) : (
+          known && (
+            <p className="max-w-sm text-[15px] leading-6 text-stone-300 @2xl:text-right">
+              <NextUp points={pts} />
+            </p>
+          )
+        )}
+      </div>
+
+      {/* The road to each reward. */}
+      <div className="relative mt-8 @2xl:mt-10">
+        <div className="absolute left-0 top-5 h-2 -translate-y-1/2 rounded-full bg-white/10" style={{ right: `${(1 - TRACK_END) * 100}%` }} aria-hidden>
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-gold/60 to-gold shadow-[0_0_14px_rgba(255,199,44,0.45)] transition-[width] duration-1000 ease-out"
+            style={{ width: `${fill}%` }}
+          />
+          {/* Where they are, between two rewards (on a phone the stretches
+              between them are too short for it). */}
+          {fill > 0 && fill < 100 && (
+            <span
+              className="absolute top-1/2 hidden size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,199,44,0.35)] transition-[left] duration-1000 ease-out @2xl:block"
+              style={{ left: `${fill}%` }}
+            />
+          )}
+        </div>
+        <ol className="relative grid grid-cols-4">
+          {REWARD_TIERS.map((t) => {
+            const { short, Icon } = TIER_INFO[t.cost];
+            const reached = known && pts >= t.cost;
+            const next = nextTier === t;
+            const toGo = t.cost - pts;
+            return (
+              <li key={t.cost} className="flex flex-col items-center px-0.5 text-center">
+                <span className="relative flex size-10 items-center justify-center">
+                  {next && <span className="absolute inset-0 rounded-full bg-gold/30 motion-safe:animate-ping" aria-hidden />}
+                  <span
+                    className={`relative flex size-10 items-center justify-center rounded-full ring-4 ring-ink transition-colors ${
+                      reached
+                        ? "bg-gold text-ink shadow-[0_0_18px_rgba(255,199,44,0.45)]"
+                        : next
+                        ? "bg-ink text-gold outline outline-2 -outline-offset-2 outline-gold"
+                        : guest
+                        ? "bg-stone-800 text-gold"
+                        : "bg-stone-800 text-stone-500"
+                    }`}
+                  >
+                    <Icon className="size-[18px]" aria-hidden />
+                    {reached && (
+                      <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-white text-ink ring-2 ring-ink" aria-hidden>
+                        <Check className="size-2.5" strokeWidth={4} />
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <span
+                  className={`mt-3 text-[10px] font-extrabold uppercase leading-tight tracking-[0.04em] @xs:text-[11px] @xs:tracking-[0.08em] @2xl:text-[12px] ${
+                    reached || next || guest ? "text-white" : "text-stone-400"
+                  }`}
+                >
+                  <span className="block @2xl:inline">Free </span>
+                  <span className="block whitespace-nowrap @2xl:inline">{short}</span>
+                </span>
+                <span
+                  className={`mt-1 whitespace-nowrap text-[11px] font-semibold tabular-nums @xs:text-[12px] ${
+                    reached || guest ? "text-gold" : next ? "text-stone-300" : "text-stone-500"
+                  }`}
+                >
+                  {t.cost.toLocaleString("en-CA")} pts
+                </span>
+                {/* What it covers, where there's room. */}
+                <span className="mt-1 hidden max-w-[16rem] text-[12px] leading-snug text-stone-400 @3xl:block">{t.detail}</span>
+                {/* Redeem it, or how far off it is. */}
+                {known && onAsk && (
+                  <span className="mt-auto pt-3">
+                    {reached ? (
+                      <button
+                        type="button"
+                        onClick={() => onAsk(t.cost)}
+                        disabled={busy !== null}
+                        aria-label={`Redeem ${t.title} for ${t.cost.toLocaleString("en-CA")} points`}
+                        aria-expanded={asking === t.cost}
+                        className={`rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide transition-colors @2xl:px-5 @2xl:py-2 @2xl:text-[12px] ${
+                          asking === t.cost ? "bg-white text-ink" : "bg-gold text-ink hover:bg-white"
+                        }`}
+                      >
+                        Redeem
+                      </button>
+                    ) : (
+                      // The same height as a Redeem beside it, so they line up.
+                      <span className={`inline-block whitespace-nowrap py-1 text-[11px] font-semibold @2xl:py-2 @2xl:text-[12px] ${next ? "text-stone-300" : "text-stone-500"}`}>
+                        {toGo.toLocaleString("en-CA")} to go
+                      </span>
+                    )}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {/* Redeem asks first. */}
+      {confirming && onRedeem && (
+        <div className="relative mt-7 flex flex-col gap-4 rounded-xl bg-white/[0.06] p-4 ring-1 ring-gold/40 @xl:flex-row @xl:items-center @xl:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold text-ink">
+              {(() => {
+                const { Icon } = TIER_INFO[confirming.cost];
+                return <Icon className="size-5" aria-hidden />;
+              })()}
+            </span>
+            <div className="min-w-0">
+              <p className="font-bold text-white">
+                Use {confirming.cost.toLocaleString("en-CA")} points for {confirming.one}?
+              </p>
+              <p className="mt-0.5 text-[13px] text-stone-400">
+                {confirming.detail}. You&apos;ll have {(pts - confirming.cost).toLocaleString("en-CA")} left.
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 justify-end gap-2">
+            <button type="button" onClick={onCancel} disabled={busy !== null} className="rounded-lg px-4 py-2.5 text-[13px] font-bold text-stone-300 hover:bg-white/10">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => onRedeem(confirming.cost)}
+              disabled={busy !== null}
+              className="flex items-center gap-1.5 rounded-lg bg-gold px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-ink hover:bg-white"
+            >
+              {busy === confirming.cost && <Loader2 className="size-4 animate-spin" aria-hidden />}
+              Redeem
+            </button>
+          </div>
+        </div>
+      )}
+      {error && (
+        <p className="relative mt-4 text-[14px] font-medium text-red-300" role="alert">
+          {error}
+        </p>
+      )}
+
+      {/* Not signed in: join. */}
+      {guest && (
+        <div className="relative mt-8 flex flex-col items-start gap-4 border-t border-white/10 pt-6 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+          <p className="text-[15px] leading-6 text-stone-300">Join free to start earning, or sign in to see your points and redeem them.</p>
+          <div className="flex shrink-0 gap-3">
+            <Link href="/join" className="rounded-lg bg-gold px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink hover:bg-white">
+              Join Free
+            </Link>
+            <Link href="/signin?next=/rewards" className="rounded-lg bg-white px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink hover:bg-cream">
+              Sign In
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// PaninoPoints for a signed-in member, in the order they'd use it: the
+// points card (balance, the road to each reward, redeeming), then the
+// rewards they hold ready to add to the order (points, a birthday treat, a
+// friend reward), then the challenges for earning more. For anyone else,
+// the same card showing what points get you, and the challenges. Sized by
+// the space it's given (the Rewards page, or the Account page's column).
 export default function MyRewards() {
   const { ready, isMember, user } = useSession();
   const c = useCart();
@@ -189,56 +410,24 @@ export default function MyRewards() {
   }, [ready, isMember, user, load]);
 
   if (!ready) return null;
+
+  // Not signed in: what points get you, the challenges, and joining.
   if (!isMember) {
     return (
-      <div className="@container space-y-4">
-        <ul className="grid gap-3 @md:grid-cols-2 @5xl:grid-cols-4">
-          {REWARD_TIERS.map((t) => {
-            const { Icon } = TIER_INFO[t.cost];
-            return (
-              <li key={t.cost} className="flex items-center gap-3 rounded-xl bg-white p-4 ring-1 ring-stone-200">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-cream-deep text-brand">
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-bold leading-snug text-ink">{t.title}</span>
-                  <span className="block text-[13px] leading-5 text-stone-500">{t.detail}</span>
-                  <span className="block text-[13px] font-semibold text-stone-500">
-                    <span className="text-brand">{t.cost.toLocaleString("en-CA")}</span> points
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+      <div className="@container space-y-10">
+        <PointsCard balance={null} />
         {!!challenges?.length && (
-          <div>
-            <p className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Plus bonus challenges</p>
-            <ul className="mt-3 grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
+          <Section title="Plus bonus challenges" note="Members get bonus points for ordering on the right days.">
+            <ul className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
               {challenges.map((c) => (
                 <ChallengeCard key={c.id} c={c} member={false} />
               ))}
             </ul>
-          </div>
+          </Section>
         )}
-        <div className="flex flex-col items-start gap-4 rounded-2xl bg-ink p-6 text-white @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:p-7">
-          <p className="text-[17px] leading-7 text-stone-300">
-            <strong className="text-white">Every $1 earns 10 points.</strong> Join free to start, or sign in to see your points and redeem them here.
-          </p>
-          <div className="flex shrink-0 gap-3">
-            <Link href="/join" className="rounded-lg bg-gold px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink hover:bg-white">
-              Join Free
-            </Link>
-            <Link href="/signin?next=/rewards" className="rounded-lg bg-white px-5 py-3 text-[14px] font-extrabold uppercase tracking-wide text-ink hover:bg-cream">
-              Sign In
-            </Link>
-          </div>
-        </div>
       </div>
     );
   }
-
-  const balance = points ?? 0;
 
   const redeem = async (cost: number) => {
     setError(null);
@@ -267,227 +456,80 @@ export default function MyRewards() {
   }
 
   return (
-    <div className="@container space-y-8">
-      {/* ---- The balance, and the road to each reward ------------------ */}
-      <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white @2xl:p-8">
-        {/* A warm glow in the corner. */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(255,199,44,0.14),transparent_60%)]" aria-hidden />
-        <div className="relative flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-          <div>
-            <p className="text-[12px] font-extrabold uppercase tracking-[0.16em] text-gold">Your PaninoPoints</p>
-            <p className="mt-1 font-display text-5xl font-extrabold leading-none tabular-nums @2xl:text-6xl">{points === null ? "..." : balance.toLocaleString("en-CA")}</p>
-          </div>
-          {points !== null && (
-            <p className="max-w-sm text-[15px] leading-6 text-stone-300 @2xl:text-right">
-              <NextUp points={balance} />
-            </p>
-          )}
-        </div>
+    <div className="@container space-y-10">
+      {/* Points: the balance, the road to each reward, and redeeming. */}
+      <PointsCard
+        balance={points}
+        asking={asking}
+        busy={busy}
+        error={error}
+        onAsk={(cost) => {
+          setError(null);
+          setAsking(cost);
+        }}
+        onCancel={() => setAsking(null)}
+        onRedeem={redeem}
+      />
 
-        {/* The road to each reward. */}
-        <div className="relative mt-8 @2xl:mt-10">
-          <div className="absolute left-0 top-5 h-2 -translate-y-1/2 rounded-full bg-white/10" style={{ right: `${(1 - TRACK_END) * 100}%` }} aria-hidden>
-            {(() => {
-              const fill = points === null ? 0 : trackFill(balance);
-              return (
-                <>
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-gold/60 to-gold shadow-[0_0_14px_rgba(255,199,44,0.45)] transition-[width] duration-1000 ease-out"
-                    style={{ width: `${fill}%` }}
-                  />
-                  {/* Where they are, between two rewards (on a phone the
-                      stretches between them are too short for it). */}
-                  {fill > 0 && fill < 100 && (
-                    <span
-                      className="absolute top-1/2 hidden size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,199,44,0.35)] transition-[left] duration-1000 ease-out @2xl:block"
-                      style={{ left: `${fill}%` }}
-                    />
-                  )}
-                </>
-              );
-            })()}
-          </div>
-          <ol className="relative grid grid-cols-4">
-            {REWARD_TIERS.map((t) => {
-              const { short, Icon } = TIER_INFO[t.cost];
-              const reached = points !== null && balance >= t.cost;
-              const next = points !== null && !reached && REWARD_TIERS.find((x) => balance < x.cost) === t;
-              return (
-                <li key={t.cost} className="flex flex-col items-center px-0.5 text-center">
-                  <span className="relative flex size-10 items-center justify-center">
-                    {next && <span className="absolute inset-0 rounded-full bg-gold/30 motion-safe:animate-ping" aria-hidden />}
-                    <span
-                      className={`relative flex size-10 items-center justify-center rounded-full ring-4 ring-ink transition-colors ${
-                        reached
-                          ? "bg-gold text-ink shadow-[0_0_18px_rgba(255,199,44,0.45)]"
-                          : next
-                          ? "bg-ink text-gold outline outline-2 -outline-offset-2 outline-gold"
-                          : "bg-stone-800 text-stone-500"
-                      }`}
-                    >
-                      <Icon className="size-[18px]" aria-hidden />
-                      {reached && (
-                        <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-white text-ink ring-2 ring-ink" aria-hidden>
-                          <Check className="size-2.5" strokeWidth={4} />
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  <span
-                    className={`mt-3 text-[10px] font-extrabold uppercase leading-tight tracking-[0.04em] @xs:text-[11px] @xs:tracking-[0.08em] @2xl:text-[12px] ${
-                      reached || next ? "text-white" : "text-stone-400"
-                    }`}
-                  >
-                    <span className="block @2xl:inline">Free </span>
-                    <span className="block whitespace-nowrap @2xl:inline">{short}</span>
-                  </span>
-                  <span className={`mt-1 whitespace-nowrap text-[11px] font-semibold tabular-nums @xs:text-[12px] ${reached ? "text-gold" : next ? "text-stone-300" : "text-stone-500"}`}>
-                    {t.cost.toLocaleString("en-CA")} pts
-                    <span className="sr-only">{reached ? ", unlocked" : `, ${(t.cost - balance).toLocaleString("en-CA")} to go`}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      </div>
-
-      {/* ---- Rewards they hold ------------------------------------------ */}
+      {/* Rewards they hold, to add to the order. */}
       {groups.length > 0 && (
-        <section aria-label="Ready to use">
-          <h3 className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Ready to use</h3>
-          <ul className="mt-3 grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
-            {groups.map(({ key, prizes: held }) => {
-              const first = held[0];
-              const added = held.filter((p) => inOrder.has(p.code)).length;
-              const next = held.find((p) => !inOrder.has(p.code));
-              const title = shownTitle(first.title);
-              return (
-                <li key={key} className="flex overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
-                  <span className="relative flex w-14 shrink-0 items-center justify-center bg-brand text-white">
-                    <Gift className="size-6" aria-hidden />
-                    {held.length > 1 && (
-                      <span className="absolute right-1.5 top-1.5 rounded-full bg-gold px-1.5 text-[12px] font-extrabold leading-5 text-ink" aria-label={`${held.length} of them`}>
-                        ×{held.length}
-                      </span>
-                    )}
+        <Section title="Ready to use" note="Add one to your order and it's free.">
+          <ul className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
+        {groups.map(({ key, prizes: held }) => {
+          const first = held[0];
+          const added = held.filter((p) => inOrder.has(p.code)).length;
+          const next = held.find((p) => !inOrder.has(p.code));
+          const title = shownTitle(first.title);
+          return (
+            <li key={key} className="flex overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
+              <span className="relative flex w-14 shrink-0 items-center justify-center bg-brand text-white">
+                <Gift className="size-6" aria-hidden />
+                {held.length > 1 && (
+                  <span className="absolute right-1.5 top-1.5 rounded-full bg-gold px-1.5 text-[12px] font-extrabold leading-5 text-ink" aria-label={`${held.length} of them`}>
+                    ×{held.length}
                   </span>
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2.5 border-l-2 border-dashed border-stone-200 p-4">
-                    <div className="min-w-[11rem] flex-1">
-                      <p className="font-bold leading-snug text-ink">{title}</p>
-                      <p className="mt-0.5 text-[13px] text-stone-500">
-                        {source(first)}
-                        {added > 0 && next ? ` · ${added} in your order` : ""}
-                      </p>
-                    </div>
-                    {next ? (
-                      <button
-                        type="button"
-                        onClick={() => setPicking(next)}
-                        className="shrink-0 rounded-lg bg-brand px-3.5 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark"
-                      >
-                        Add to Order
-                      </button>
-                    ) : (
-                      <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-emerald-700">
-                        <Check className="size-4" aria-hidden />
-                        In your order
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+                )}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2.5 border-l-2 border-dashed border-stone-200 p-4">
+                <div className="min-w-[11rem] flex-1">
+                  <p className="font-bold leading-snug text-ink">{title}</p>
+                  <p className="mt-0.5 text-[13px] text-stone-500">
+                    {source(first)}
+                    {added > 0 && next ? ` · ${added} in your order` : ""}
+                  </p>
+                </div>
+                {next ? (
+                  <button
+                    type="button"
+                    onClick={() => setPicking(next)}
+                    className="shrink-0 rounded-lg bg-brand px-3.5 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark"
+                  >
+                    Add to Order
+                  </button>
+                ) : (
+                  <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-emerald-700">
+                    <Check className="size-4" aria-hidden />
+                    In your order
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+        </Section>
       )}
 
-      {/* ---- Challenges: bonus points for coming back -------------------- */}
+      {/* Challenges: bonus points for coming back. */}
       {!!challenges?.length && (
-        <section aria-label="Challenges">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Challenges</h3>
-            <p className="text-[13px] text-stone-500">Bonus points on top of your 10 per $1. Orders count once they&apos;re picked up.</p>
-          </div>
-          <ul className="mt-3 grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
+        <Section title="Challenges" note="Bonus points on top of your 10 per $1. Orders count once they're picked up.">
+          <ul className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-3">
             {challenges.map((c) => (
               <ChallengeCard key={c.id} c={c} />
             ))}
           </ul>
-        </section>
+        </Section>
       )}
-
-      {/* ---- Spend points ----------------------------------------------- */}
-      <section aria-label="Spend your points">
-        <h3 className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-stone-500">Spend your points</h3>
-        <ul className="mt-3 grid gap-3 @md:grid-cols-2 @5xl:grid-cols-4">
-          {REWARD_TIERS.map((t) => {
-            const { Icon } = TIER_INFO[t.cost];
-            const can = points !== null && balance >= t.cost;
-            const confirming = asking === t.cost;
-            return (
-              <li
-                key={t.cost}
-                className={`flex gap-3 rounded-xl bg-white p-4 ring-1 transition-shadow ${confirming ? "flex-col ring-2 ring-brand" : "items-center ring-stone-200 @md:flex-col @md:items-stretch"}`}
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${can ? "bg-cream-deep text-brand" : "bg-stone-100 text-stone-400"}`}>
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-bold leading-snug text-ink">{t.title}</span>
-                    <span className="block text-[13px] leading-5 text-stone-500">{t.detail}</span>
-                    <span className="block text-[13px] font-semibold text-stone-500">
-                      <span className={can ? "text-brand" : ""}>{t.cost.toLocaleString("en-CA")}</span> points
-                      {!can && points !== null && <span className="@md:hidden"> · {(t.cost - balance).toLocaleString("en-CA")} more to go</span>}
-                    </span>
-                  </span>
-                </div>
-                {confirming ? (
-                  <div className="rounded-lg bg-cream px-3 py-2.5">
-                    <p className="text-[14px] font-semibold text-ink">
-                      Use {t.cost.toLocaleString("en-CA")} points for {t.one}?
-                    </p>
-                    <div className="mt-2 flex justify-end gap-2">
-                      <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className="rounded-md px-3 py-2 text-[13px] font-bold text-stone-600 hover:bg-white">
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => redeem(t.cost)}
-                        disabled={busy !== null}
-                        className="flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark"
-                      >
-                        {busy === t.cost && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                        Redeem
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(null);
-                      setAsking(t.cost);
-                    }}
-                    disabled={!can || busy !== null}
-                    // On a narrow space a locked reward says how far off it is under its name instead.
-                    className={`${can ? "flex" : "hidden @md:flex"} shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white hover:bg-brand-dark disabled:bg-stone-100 disabled:font-bold disabled:normal-case disabled:tracking-normal disabled:text-stone-500`}
-                  >
-                    {!can && <Lock className="size-3.5" aria-hidden />}
-                    {can ? "Redeem" : points === null ? "..." : `${(t.cost - balance).toLocaleString("en-CA")} more points`}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {error && (
-          <p className="mt-3 text-[14px] font-medium text-brand" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
       {picking && <RewardPicker prize={picking} onClose={() => setPicking(null)} />}
     </div>
   );
