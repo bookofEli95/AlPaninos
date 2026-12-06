@@ -7,6 +7,7 @@ import ApplyDealButton, { DealList } from "@/components/ordering/apply-deal-butt
 import type { PromoRow } from "@/lib/ordering/promo";
 import OrderStart from "@/components/order-start";
 import StoreStatus from "@/components/store-status";
+import ReadyNow from "@/components/ready-now";
 import ComingSoon from "@/components/coming-soon";
 import { everydayMenu, getMenu, getPopular, getStores, pickStore } from "@/lib/menu";
 import { LAUNCH, isComingSoon, orderingArea, takesOnlineOrders } from "@/lib/launch";
@@ -87,16 +88,20 @@ export default async function HomePage() {
                         {quickStart.name}
                         {quickStart.address ? ` · ${quickStart.address.split(",")[0]}` : ""}
                       </span>
+                      {/* Open now, and how soon it's ready. */}
+                      <span className="mt-1.5 block">
+                        <ReadyNow storeId={quickStart.id} hours={quickStart.hours} tone="brand" />
+                      </span>
                     </span>
                     <ArrowRight className="size-6 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
                   </Link>
                   <div className="mt-8 hidden max-w-md lg:block">
-                    <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address }))} />
+                    <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address, hours: s.hours }))} />
                   </div>
                 </>
               ) : (
                 <div className="mt-8 max-w-md">
-                  <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address }))} />
+                  <OrderStart stores={ordering.map((s) => ({ id: s.id, name: s.name, address: s.address, hours: s.hours }))} />
                 </div>
               )}
               <Link href="/catering" className="group mt-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-stone-300 hover:text-white">

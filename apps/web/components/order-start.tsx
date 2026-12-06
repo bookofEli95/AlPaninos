@@ -7,8 +7,10 @@ import { cart, useCart } from "@/lib/cart";
 import { LAUNCH } from "@/lib/launch";
 import { addressLookupOn } from "@/lib/places";
 import AddressInput from "@/components/ordering/address-input";
+import ReadyNow from "@/components/ready-now";
+import type { WeekHours } from "@/lib/hours";
 
-type StoreOption = { id: string; name: string; address: string | null };
+type StoreOption = { id: string; name: string; address: string | null; hours?: WeekHours | null };
 
 // "Start your order" on the homepage, the way big restaurant websites do
 // it: choose Pickup or Delivery first, then the store (or your address),
@@ -122,6 +124,11 @@ export default function OrderStart({ stores }: { stores: StoreOption[] }) {
               />
             </div>
           </div>
+        )}
+
+        {/* Open now, and how soon a pickup's ready. */}
+        {mode === "pickup" && (
+          <ReadyNow key={storeId} storeId={storeId} hours={stores.find((s) => s.id === storeId)?.hours ?? null} tone="light" />
         )}
 
         <button
