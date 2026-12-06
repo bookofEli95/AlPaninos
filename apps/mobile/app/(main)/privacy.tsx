@@ -9,7 +9,7 @@ const SECTIONS = [
   },
   {
     heading: 'How We Use Your Information',
-    body: 'We use your information to process orders, send order status updates by email or push notification (based on your preferences), and improve our menu and service.',
+    body: 'We use your information to process orders, send order status updates by email or push notification (based on your preferences), and improve our menu and service. Now and then we may also email you about your PaninoPoints and rewards; every one of those emails has a link to stop them.',
   },
   {
     heading: 'Sharing Your Information',

@@ -429,6 +429,11 @@ verify_jwt = false
 [functions.pay-order]
 verify_jwt = false
 
+# The "we miss you" emails (functions/send-winback/index.ts): called by the
+# daily pg_cron job with its own key, and by the website's unsubscribe page.
+[functions.send-winback]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
