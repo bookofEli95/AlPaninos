@@ -222,10 +222,16 @@ export const deleteCloverOrder = (store: CloverStore, id: string) => clover(stor
 // A ticket on the store's order printer.
 export const printCloverOrder = (store: CloverStore, id: string) => clover(store, 'POST', '/print_event', { orderRef: { id } });
 
-// The order's payment as Clover has it: paid, and on which card.
-export async function cloverOrderPayment(store: CloverStore, id: string): Promise<{ paid: boolean; ref: string | null; card: string | null }> {
+// The order's payment as Clover has it: paid (fully, `settled`), how much
+// was taken (tips included, in dollars), and on which card.
+export async function cloverOrderPayment(
+  store: CloverStore,
+  id: string
+): Promise<{ paid: boolean; settled: boolean; amount: number; ref: string | null; card: string | null }> {
   const o = await clover(store, 'GET', `/orders/${id}?expand=payments`);
   const pays = (o?.payments?.elements ?? []).filter((p: any) => p.result === 'SUCCESS');
+  const taken = pays.reduce((sum: number, p: any) => sum + Number(p.amount ?? 0) + Number(p.tipAmount ?? 0), 0);
+  const settled = o?.paymentState === 'PAID' || (Number(o?.total) > 0 && pays.reduce((s: number, p: any) => s + Number(p.amount ?? 0), 0) >= Number(o.total));
   const ref: string | null = pays[pays.length - 1]?.id ?? null;
   let card: string | null = null;
   if (ref) {
@@ -234,7 +240,7 @@ export async function cloverOrderPayment(store: CloverStore, id: string): Promis
     const brand = String(ct.cardType ?? '').trim();
     if (ct.last4) card = `${brand ? brand.charAt(0) + brand.slice(1).toLowerCase() : 'Card'} •••• ${ct.last4}`;
   }
-  return { paid: o?.paymentState === 'PAID' || pays.length > 0, ref, card };
+  return { paid: o?.paymentState === 'PAID' || pays.length > 0, settled, amount: taken / 100, ref, card };
 }
 
 // A card payment taken outside this Clover account (the fallback way):

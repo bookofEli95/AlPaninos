@@ -434,6 +434,11 @@ verify_jwt = false
 [functions.send-winback]
 verify_jwt = false
 
+# Pay-at-pickup orders paid in Clover (functions/sync-store-payments): called
+# every 2 minutes by a pg_cron job with its own key.
+[functions.sync-store-payments]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
