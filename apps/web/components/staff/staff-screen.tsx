@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BellRing, ChefHat, Check, Loader2, LogOut, PackageCheck, Phone, Printer, Store, Truck, Volume2, VolumeX, Wifi, WifiOff, X } from "lucide-react";
+import { BellRing, ChefHat, Check, Loader2, LogOut, Mail, PackageCheck, Phone, Printer, Store, Truck, Volume2, VolumeX, Wifi, WifiOff, X } from "lucide-react";
 import { browserSupabase, useSession } from "@/lib/browser-supabase";
 import SoldOutButton from "./sold-out-panel";
 import { playChime, unlockSound } from "@/lib/staff/chime";
@@ -27,6 +27,7 @@ type Order = {
   estimated_ready_at: string | null;
   customer_name: string | null;
   customer_phone: string | null;
+  customer_email: string | null;
   total_amount: number;
   discount_amount: number | null;
   // Payments (missing until the payments update is in the database).
@@ -134,6 +135,63 @@ function StaffSignIn() {
         </button>
       </form>
     </div>
+  );
+}
+
+// Emails the customer what they ordered, as a PDF (functions/email-invoice):
+// an invoice while it's unpaid, a receipt once it's paid. Asks first, so a
+// stray tap on the tablet never emails anyone.
+function EmailCopyButton({ order, compact = false }: { order: Order; compact?: boolean }) {
+  const [state, setState] = useState<"idle" | "confirm" | "sending" | "sent" | "error">("idle");
+  const [note, setNote] = useState("");
+  const to = (order.invoice_email || order.customer_email || "").trim();
+  if (!to || order.status === "cancelled") return null;
+  const payState = paymentState(order);
+  const kind = payState === "paid" || payState === "free" ? "Receipt" : "Invoice";
+
+  const send = async () => {
+    setState("sending");
+    const { data, error } = await browserSupabase().functions.invoke("email-invoice", { body: { order_id: order.id } });
+    if (error) {
+      const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      setNote(body?.error ?? `The ${kind.toLowerCase()} couldn't be sent. Try again in a minute.`);
+      setState("error");
+      return;
+    }
+    setNote(`${kind} sent to ${data?.sent_to ?? to}`);
+    setState("sent");
+  };
+
+  const small = compact ? "px-2.5 py-1.5 text-[13px]" : "px-3 py-2 text-[14px]";
+  if (state === "confirm" || state === "sending") {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span className="text-[13px] text-stone-600">
+          Email the {kind.toLowerCase()} to <strong className="text-ink">{to}</strong>?
+        </span>
+        <button type="button" onClick={send} disabled={state === "sending"} className={`inline-flex items-center gap-1.5 rounded-lg bg-ink font-bold text-white disabled:opacity-60 ${small}`}>
+          {state === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Mail className="size-4" aria-hidden />}
+          Send
+        </button>
+        <button type="button" onClick={() => setState("idle")} disabled={state === "sending"} className={`rounded-lg font-bold text-stone-600 ring-1 ring-stone-300 ${small}`}>
+          Don&apos;t Send
+        </button>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => setState("confirm")} className={`inline-flex items-center gap-1.5 rounded-lg font-bold text-ink ring-1 ring-stone-300 hover:bg-cream ${small}`}>
+        <Mail className="size-4 text-brand" aria-hidden />
+        Email {kind}
+      </button>
+      {state === "sent" && <span className="text-[13px] font-semibold text-emerald-700">{note}</span>}
+      {state === "error" && (
+        <span role="alert" className="text-[13px] font-semibold text-red-700">
+          {note}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -254,7 +312,7 @@ function OrderCard({
               {order.catering_notes && <p className="whitespace-pre-line">{order.catering_notes}</p>}
               {order.invoice_email && (
                 <p>
-                  <strong>Invoice to:</strong> {order.invoice_email}
+                  <strong>Receipt email:</strong> {order.invoice_email}
                 </p>
               )}
             </div>
@@ -270,6 +328,9 @@ function OrderCard({
               <span />
             )}
             <PayBadge order={order} />
+          </div>
+          <div className="mt-3">
+            <EmailCopyButton order={order} />
           </div>
         </div>
 
@@ -646,6 +707,7 @@ function Board({ userEmail }: { userEmail: string }) {
                     <span className={`font-bold ${o.status === "cancelled" ? "text-red-700" : "text-emerald-700"}`}>
                       {o.status === "cancelled" ? "Cancelled" : "Done"} · {money(orderGrandTotal(o))}
                     </span>
+                    <EmailCopyButton order={o} compact />
                   </li>
                 ))}
               </ul>
