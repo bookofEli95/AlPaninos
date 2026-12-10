@@ -195,18 +195,19 @@ export default function CartScreen() {
   const isCateringOrder = !!cateringItemIds && items.some((i) => cateringItemIds.has(i.menuItemId));
 
   // ---- paying ----
-  // By card now (where the store takes it), or at the store -- catering: by
-  // card now, or by invoice after we call. A tip only with a card.
+  // By card now (where the store takes it), or at the store. A tip only
+  // with a card.
   const { data: onlinePayments } = useQuery({
     queryKey: ['onlinePayments', locationId],
     queryFn: () => fetchOnlinePayments(locationId!),
     enabled: !!locationId,
     staleTime: 60_000,
   });
-  // By card (where the store takes it) or at the store. Catering: at pickup /
-  // delivery, or by invoice -- not by card, since the store calls to
-  // confirm first and the total can change on that call (as on the website).
-  const payMethods: PayMethod[] = isCateringOrder ? ['in_store', 'invoice'] : onlinePayments ? ['online', 'in_store'] : ['in_store'];
+  // By card (where the store takes it) or at the store -- for catering, at
+  // pickup / delivery; catering by card is adjusted in Clover if anything
+  // changes on the confirmation call (as on the website). Paying by invoice
+  // was retired; orders placed that way still show as invoice orders.
+  const payMethods: PayMethod[] = onlinePayments ? ['online', 'in_store'] : ['in_store'];
   const [pickedMethod, setPickedMethod] = useState<PayMethod | null>(null);
   const payMethod = pickedMethod && payMethods.includes(pickedMethod) ? pickedMethod : payMethods[0];
   const [pickedTip, setPickedTip] = useState<TipChoice | null>(null);
@@ -597,7 +598,7 @@ export default function CartScreen() {
     }
     if (isCateringOrder && invoiceEmail.trim() && !isValidEmail(invoiceEmail)) {
       hapticError();
-      Alert.alert('Invalid Invoice Email', 'Please check the email address the invoice should go to, or leave it blank.');
+      Alert.alert('Invalid Receipt Email', 'Please check the email address the receipt should go to, or leave it blank.');
       return;
     }
     if (!notifyEmail && !(LAUNCH.textUpdates && notifySms)) {
@@ -1155,7 +1156,7 @@ export default function CartScreen() {
                 />
                 <TextInput
                   className="bg-[#FAF6F0] border border-stone-300 px-3 py-2.5 rounded-xl text-sm text-[#1C1917] mt-2.5"
-                  placeholder="Send invoice to, e.g. accounts@company.com (optional)"
+                  placeholder="Email the receipt to, e.g. accounts@company.com (optional)"
                   placeholderTextColor="#A8A29E"
                   autoCapitalize="none"
                   keyboardType="email-address"
@@ -1163,7 +1164,7 @@ export default function CartScreen() {
                   onChangeText={setInvoiceEmail}
                 />
                 <Text className="text-xs text-[#78716C] mt-1.5">
-                  These go on your invoice -- email or save it as a PDF from the order screen.
+                  These go on your receipt -- email it or save it as a PDF from the order screen.
                 </Text>
                 {orderType === 'delivery' && (
                   <>

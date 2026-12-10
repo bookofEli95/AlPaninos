@@ -32,7 +32,7 @@ const GOOD_TO_KNOW = [
   { Icon: Leaf, text: "Vegetarian, gluten-free and allergy orders are wrapped and labelled separately." },
   { Icon: BadgeCheck, text: "All of our chicken is halal." },
   { Icon: Truck, text: `Free delivery within ${CATERING_MAX_DELIVERY_KM} km of the store.` },
-  { Icon: Receipt, text: "Ordering for work? Add your company, a PO number and where the invoice goes. You pay at pickup or delivery." },
+  { Icon: Receipt, text: "Pay online when you order, or at pickup or delivery. Ordering for work? Add your company and PO number, and we'll email the receipt." },
 ];
 
 export default async function CateringPage({ searchParams }: PageProps<"/catering">) {

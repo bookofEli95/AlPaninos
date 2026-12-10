@@ -21,7 +21,7 @@ const SECTIONS = [
   },
   {
     heading: "Catering",
-    body: "Catering orders need to be placed by 6 PM the day before, and custom catering needs 48 hours' notice. We call to confirm the details of every catering order before we start preparing it. Catering can be paid by card when you order (where offered) or by invoice after we confirm.",
+    body: "Catering orders need to be placed by 6 PM the day before, and custom catering needs 48 hours' notice. We call to confirm the details of every catering order before we start preparing it. Catering can be paid by card when you order or at pickup or delivery. If anything changes when we confirm, we adjust the payment to match.",
   },
   {
     heading: "Cancellations and Refunds",

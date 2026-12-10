@@ -7,7 +7,7 @@ import { TIP_PERCENTS, tipAmount, type PayMethod, type TipChoice } from '../lib/
 import { tabularNums } from '../lib/typography';
 
 // How the order's paid: by card now (with a tip), or at the store -- for
-// catering, by card now or by invoice after we call. Only one way when the
+// catering, by card now or at pickup / delivery. Only one way when the
 // store doesn't take cards online, and then it just says so.
 export default function PaymentSection({
   methods,

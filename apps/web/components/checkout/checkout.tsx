@@ -207,14 +207,14 @@ export default function Checkout({
   }, [isCatering, pickedSlot, cateringDays, hours, c.mode, totals.itemCount, rush, now, asapAvailable, orderDays]);
 
   // ---- paying --------------------------------------------------------------
-  // By card now (where the store takes it), or at the store. Catering: at
-  // pickup / delivery, or by invoice -- not by card, since the store calls
-  // to confirm first and the total can change on that call. A tip only
-  // with a card.
+  // By card now (where the store takes it), or at the store: at pickup, or
+  // for catering at pickup / delivery. Catering by card is adjusted in
+  // Clover if anything changes on the confirmation call. (Paying by invoice
+  // was retired; orders placed that way still show as invoice orders.) A tip
+  // only with a card.
   const provider = paymentProvider();
-  const onlineOn = useOnlinePayments(isCatering ? null : c.storeId);
-  const otherWay: PayMethod = isCatering ? "invoice" : "in_store";
-  const payMethods: PayMethod[] = onlineOn ? ["online", otherWay] : isCatering ? ["in_store", "invoice"] : [otherWay];
+  const onlineOn = useOnlinePayments(c.storeId);
+  const payMethods: PayMethod[] = onlineOn ? ["online", "in_store"] : ["in_store"];
   const [pickedMethod, setPickedMethod] = useState<PayMethod | null>(null);
   const payMethod = pickedMethod && payMethods.includes(pickedMethod) ? pickedMethod : payMethods[0];
   const [pickedTip, setPickedTip] = useState<TipChoice | null>(null);
@@ -309,7 +309,7 @@ export default function Checkout({
           return fail("Catering needs to be ordered by 6 PM the day before. Please choose another day.", "when");
         }
         if (c.mode === "delivery" && !dropoff.trim()) return fail('Tell us where to drop it off (for example "Front reception, 3rd floor").', "dropoff");
-        if (invoiceEmail.trim() && !isValidEmail(invoiceEmail)) return fail("Check the invoice email address, or leave it blank.", "invoice");
+        if (invoiceEmail.trim() && !isValidEmail(invoiceEmail)) return fail("Check the receipt email address, or leave it blank.", "invoice");
       } else {
         if (slot && !isOrderTimeAvailable(slot, hours, c.mode, totals.itemCount, rush)) {
           setSlot(null);
@@ -776,7 +776,7 @@ export default function Checkout({
       </div>
       <details className="group mt-5 rounded-xl ring-1 ring-stone-200 [&_summary::-webkit-details-marker]:hidden">
         <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-[15px] font-bold text-ink">
-          Ordering for work? Add a company, PO number or invoice email
+          Ordering for work? Add a company, PO number or receipt email
           <span className="text-[13px] font-semibold text-brand group-open:hidden">Add</span>
         </summary>
         <div className="grid gap-4 border-t border-stone-200 p-4 sm:grid-cols-2">
@@ -789,7 +789,7 @@ export default function Checkout({
             <input value={po} onChange={(e) => setPo(e.target.value)} placeholder="Optional" className={inputClass} />
           </label>
           <label className="block sm:col-span-2" id="invoice">
-            <span className={labelClass}>Send the invoice to</span>
+            <span className={labelClass}>Send the receipt to</span>
             <input type="email" value={invoiceEmail} onChange={(e) => setInvoiceEmail(e.target.value)} placeholder="accounts@company.com (optional)" className={inputClass} />
           </label>
         </div>
@@ -957,10 +957,10 @@ export default function Checkout({
             {nothingToPay
               ? "Nothing to pay on this order. "
               : usingCard
-                ? "Your card is charged when you place the order. "
-                : payMethod === "invoice"
-                  ? "We'll email your invoice after we confirm by phone. "
-                  : `You pay when you ${c.mode === "delivery" ? "get your delivery" : "pick up your order"}. `}
+                ? isCatering
+                  ? "Your card is charged when you place the order, and adjusted if anything changes when we call. "
+                  : "Your card is charged when you place the order. "
+                : `You pay when you ${c.mode === "delivery" ? "get your delivery" : "pick up your order"}. `}
             By placing this order you agree to our{" "}
             <Link href="/terms" className="underline hover:text-ink">
               Terms
@@ -1125,7 +1125,7 @@ export default function Checkout({
             {/* Work orders */}
             <details className="group rounded-xl ring-1 ring-stone-200 [&_summary::-webkit-details-marker]:hidden">
               <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-[15px] font-bold text-ink">
-                Ordering for work? Add a company, PO number or invoice email
+                Ordering for work? Add a company, PO number or receipt email
                 <span className="text-[13px] font-semibold text-brand group-open:hidden">Add</span>
               </summary>
               <div className="grid gap-5 border-t border-stone-200 p-4 sm:grid-cols-2">
@@ -1136,7 +1136,7 @@ export default function Checkout({
                   <input id="cater-po" value={po} onChange={(e) => setPo(e.target.value)} placeholder="Optional" className={fieldBox} />
                 </Field>
                 <div className="sm:col-span-2" id="invoice">
-                  <Field label="Send the invoice to" htmlFor="cater-invoice">
+                  <Field label="Send the receipt to" htmlFor="cater-invoice">
                     <input id="cater-invoice" type="email" value={invoiceEmail} onChange={(e) => setInvoiceEmail(e.target.value)} placeholder="accounts@company.com (optional)" className={fieldBox} />
                   </Field>
                 </div>
