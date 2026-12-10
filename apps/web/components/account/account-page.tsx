@@ -378,11 +378,9 @@ export default function AccountPage() {
                 Sign Out
               </button>
               <p className="mt-4 text-center text-[13px] text-stone-500">
-                Want your account deleted?{" "}
-                <Link href="/support" className="font-semibold underline">
-                  Contact us
+                <Link href="/account/delete" className="font-semibold underline underline-offset-2 hover:text-ink">
+                  Delete my account
                 </Link>
-                .
               </p>
             </section>
           </aside>

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const SECTIONS = [
   {
     heading: "Information We Collect",
-    body: "When you create an account or place an order, we collect your name, email address, phone number, and delivery address. We also keep a record of your order history to make reordering easier.",
+    body: "When you create an account or place an order, we collect your name, email address, phone number, and delivery address. We also keep a record of your order history to make reordering easier. If you allow it, the app uses your location on your phone to find your nearest store and, when you ask, to fill in your address (looked up with Google); we don't store your location. If you turn on notifications in the app, we keep a code for your phone so we can send your order updates.",
   },
   {
     heading: "How We Use Your Information",
@@ -30,7 +30,7 @@ const SECTIONS = [
   },
   {
     heading: "Your Choices",
-    body: "You can update your account information at any time from your profile, and turn order updates off in the app under More › Notifications. To delete your account, contact us from the Customer Support page.",
+    body: "You can update your account information at any time from your profile, and turn order updates off in the app under More › Notifications. To delete your account, go to alpaninos.com/account/delete, or tap Delete Account at the bottom of the app's Profile tab. It's the same account on the website and the app, so it's deleted from both. Past orders stay in our sales records, without your name or contact details.",
   },
   {
     heading: "Contact Us",
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
     <InfoPage
       title="Privacy Policy"
       icon={ShieldCheck}
-      updated="October 2026"
+      updated="December 2026"
       intro="What we collect when you order, what we use it for, and the choices you have."
       sections={SECTIONS}
     />

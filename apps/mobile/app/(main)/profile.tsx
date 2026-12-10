@@ -35,6 +35,7 @@ import GuestJoinCard from '../../components/GuestJoinCard';
 import { confirmSwitchToExistingAccount, signOutToLogin, welcomeNewAccount } from '../../lib/guestSession';
 import { useProfile } from '../../hooks/useProfile';
 import { needsOrderDetails, needsPassword } from '../../lib/account';
+import { deleteMyAccount } from '../../lib/deleteAccount';
 import { useCartBarSpace } from '../../hooks/useCartBarSpace';
 import ReferralCard from '../../components/ReferralCard';
 import BirthdaySheet from '../../components/BirthdaySheet';
@@ -181,6 +182,7 @@ export default function ProfileScreen() {
   const locationId = useLocationStore(state => state.locationId);
   const isAnonymous = session?.user?.is_anonymous ?? false;
   const [setupVisible, setSetupVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [detailsVisible, setDetailsVisible] = useState(false);
 
   const { data: profile, isLoading } = useProfile();
@@ -462,6 +464,38 @@ export default function ProfileScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign Out', style: 'destructive', onPress: () => signOutToLogin(router) },
     ]);
+  };
+
+  // Deleting the account for good (Apple and Google require it). The same
+  // account as alpaninos.com, so it's gone there too.
+  const handleDeleteAccount = () => {
+    const points = profile?.panino_points ?? 0;
+    Alert.alert(
+      'Delete Your Account?',
+      `This deletes your Al Panino's account for good, here and on alpaninos.com: ${
+        points > 0 ? `your ${points.toLocaleString()} PaninoPoints, ` : ''
+      }your rewards and your saved details. Past orders stay in the store's records, without your name or contact details. This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Account',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            const result = await deleteMyAccount();
+            setDeleting(false);
+            if (!result.ok) {
+              Alert.alert("Couldn't Delete Your Account", result.message);
+              return;
+            }
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            queryClient.clear();
+            Alert.alert('Your Account Is Deleted', "Thanks for being part of the famiglia. You're always welcome back.");
+            signOutToLogin(router);
+          },
+        },
+      ]
+    );
   };
 
   // Never "null null": fall back to the email when there's no name yet.
@@ -931,10 +965,24 @@ export default function ProfileScreen() {
             <TouchableOpacity
               onPress={handleSignOut}
               activeOpacity={0.7}
-              className="flex-row items-center justify-center py-4 mt-4 mb-4"
+              className="flex-row items-center justify-center py-4 mt-4"
             >
               <Ionicons name="log-out-outline" size={17} color={RED} />
               <Text className="text-[#A61C14] font-inter-bold text-sm ml-1.5">Sign Out</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleDeleteAccount}
+              disabled={deleting}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              className="flex-row items-center justify-center py-3 mb-6"
+            >
+              {deleting ? (
+                <ActivityIndicator size="small" color="#78716C" />
+              ) : (
+                <Text className="text-stone-500 font-inter-medium text-[13px] underline">Delete Account</Text>
+              )}
             </TouchableOpacity>
           </Animated.View>
         </View>

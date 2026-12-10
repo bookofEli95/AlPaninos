@@ -5,7 +5,7 @@ import InfoPage from '../../components/InfoPage';
 const SECTIONS = [
   {
     heading: 'Information We Collect',
-    body: 'When you create an account or place an order, we collect your name, email address, phone number, and delivery address. We also keep a record of your order history to make reordering easier.',
+    body: 'When you create an account or place an order, we collect your name, email address, phone number, and delivery address. We also keep a record of your order history to make reordering easier. If you allow it, the app uses your location on your phone to find your nearest store and, when you ask, to fill in your address (looked up with Google); we don\'t store your location. If you turn on notifications, we keep a code for your phone so we can send your order updates.',
   },
   {
     heading: 'How We Use Your Information',
@@ -21,7 +21,7 @@ const SECTIONS = [
   },
   {
     heading: 'Your Choices',
-    body: 'You can update or delete your account information at any time from your profile, and can turn order updates off under More › Notifications.',
+    body: 'You can update your account information at any time from your profile, and turn order updates off under More › Notifications. To delete your account, tap Delete Account at the bottom of the Profile tab, or go to alpaninos.com/account/delete. It\'s the same account on the app and the website, so it\'s deleted from both. Past orders stay in our sales records, without your name or contact details.',
   },
   {
     heading: 'Contact Us',

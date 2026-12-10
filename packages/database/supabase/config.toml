@@ -439,6 +439,11 @@ verify_jwt = false
 [functions.sync-store-payments]
 verify_jwt = false
 
+# Deleting your own account (functions/delete-account): checks the
+# customer's sign-in itself.
+[functions.delete-account]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
