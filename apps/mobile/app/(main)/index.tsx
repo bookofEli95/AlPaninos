@@ -303,17 +303,21 @@ export default function HomeScreen() {
   }, [userId, isAnonymous, deliveryAddress, setDeliveryAddress]);
 
   // Where the customer is right now, to start them at their nearest store.
-  // Asks for location the first time (the phone only ever asks once); if
-  // it's refused or can't be had, Home falls back to the last store used.
-  // `locationChecked` holds back the store line until this has had a go
-  // (at most 4 seconds), so it doesn't flash last time's store first.
+  // Asks for location the first time (the phone only ever asks once) -- but
+  // only while there's more than one store to choose from (lib/launch.ts);
+  // with London alone there's nothing to ask for, and the "Nearby" button
+  // still asks if they want distances. If it's refused or can't be had,
+  // Home falls back to the last store used. `locationChecked` holds back
+  // the store line until this has had a go (at most 4 seconds), so it
+  // doesn't flash last time's store first.
   const [locationChecked, setLocationChecked] = useState(false);
   useEffect(() => {
     const giveUp = setTimeout(() => setLocationChecked(true), 4000);
+    const severalStores = !LAUNCH.orderingStores || LAUNCH.orderingStores.length > 1;
     (async () => {
       try {
         let { status, canAskAgain } = await Location.getForegroundPermissionsAsync();
-        if (status === 'undetermined' && canAskAgain) {
+        if (status === 'undetermined' && canAskAgain && severalStores) {
           ({ status } = await Location.requestForegroundPermissionsAsync());
         }
         if (status !== 'granted') return;
@@ -719,6 +723,8 @@ export default function HomeScreen() {
   }));
 
   const firstName = profile?.first_name && !isAnonymous ? profile.first_name : null;
+  // A member whose welcome spin is still unused (guests can't spin).
+  const spinWaiting = !isAnonymous && profile?.has_spun_wheel === false;
   const headline = daypart.daypart === 'lunch' ? 'Lunch, hot off\nthe press.' : 'Dinner, hot off\nthe press.';
   // No hours on file counts as open, rather than telling everyone to order ahead.
   const storeOpen = !selectedStatus || selectedStatus.open || !selectedStatus.label;
@@ -922,6 +928,36 @@ export default function HomeScreen() {
               </View>
               <Text className="text-emerald-700 font-inter-bold text-xs mr-0.5">Track</Text>
               <Ionicons name="chevron-forward" size={16} color="#047857" />
+            </TouchableOpacity>
+          )}
+
+          {/* The welcome spin, if they haven't had it yet -- a member who
+              closed the app before spinning, or signed up on the website.
+              (Signing in takes them straight to the wheel; this is the way
+              back to it.) */}
+          {spinWaiting && (
+            <TouchableOpacity
+              onPress={() => router.replace('/(main)/spin-wheel')}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Your free spin is waiting. Spin the wheel."
+              className="bg-[#A61C14] rounded-2xl p-3.5 mb-4 flex-row items-center"
+            >
+              <View className="w-12 h-12 rounded-full bg-[#FFC72C] items-center justify-center mr-3">
+                <Ionicons name="gift" size={22} color="#7A0E0A" />
+              </View>
+              <View className="flex-1 mr-2">
+                <Text className="text-[10px] font-inter-bold uppercase tracking-wider text-[#FFC72C]">Welcome Gift</Text>
+                <Text className="text-base font-inter-bold text-white" numberOfLines={1}>
+                  Your free spin is waiting
+                </Text>
+                <Text className="text-xs text-[#F0B4AC]" numberOfLines={1}>
+                  Every spin wins something
+                </Text>
+              </View>
+              <View className="bg-[#FFC72C] px-3.5 py-2 rounded-xl">
+                <Text className="text-[#7A0E0A] font-inter-extrabold text-xs uppercase">Spin</Text>
+              </View>
             </TouchableOpacity>
           )}
 

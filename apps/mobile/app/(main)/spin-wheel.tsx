@@ -10,6 +10,7 @@ import {
   PanResponder,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import Svg, { Path, Circle, Line, Ellipse, Defs, RadialGradient, LinearGradient, Stop, ClipPath } from 'react-native-svg';
 import Animated, {
@@ -628,6 +629,7 @@ type PrizeResult = {
 
 export default function SpinWheelScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<PrizeResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -1097,6 +1099,9 @@ export default function SpinWheelScreen() {
     try {
       const { data, error } = await (supabase as any).rpc('claim_wheel_prize');
       if (error) throw error;
+      // The spin is used now: Home's "free spin waiting" card and the
+      // Profile/Deals prize cards read it from the profile.
+      queryClient.invalidateQueries({ queryKey: ['profile'] });
 
       if (data.already_spun) {
         // Shouldn't normally happen -- the navigation guard only sends

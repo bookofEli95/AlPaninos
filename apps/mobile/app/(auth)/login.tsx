@@ -193,7 +193,9 @@ export default function Login() {
       });
       if (verifyError) throw verifyError;
 
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      // has_password: they can sign in with it now (lib/account.ts's
+      // needsPassword(), and the website's "keep your points" card).
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword, data: { has_password: true } });
       if (updateError) throw updateError;
 
       setForgotPasswordVisible(false);
@@ -275,6 +277,13 @@ export default function Login() {
 
         <Animated.View style={formStyle}>
           {errorMessage && <ErrorBanner message={errorMessage} />}
+
+          {/* Website members already have an account here (and their welcome
+              spin is waiting for them). One who verified their email at
+              checkout never chose a password: "Forgot password?" makes one. */}
+          <Text className="text-[#F4ECE1]/80 font-inter-medium text-xs text-center mb-3 leading-[18px]">
+            Ordered on alpaninos.com? Use the same email. No password yet? Tap "Forgot password?" to make one.
+          </Text>
 
           <View className="flex-row items-center bg-white border border-stone-300 rounded-2xl mb-3 px-3.5 shadow-sm">
             <Ionicons name="mail-outline" size={18} color="#A8A29E" />

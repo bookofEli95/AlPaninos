@@ -39,7 +39,7 @@ export const WHEEL_SEGMENTS: WheelSegment[] = [
     label: 'FREE\nSPECIALTY\nFRIES',
     color: '#151515',
     categoryName: 'Sides',
-    itemNamePatterns: ['Greek Fries', 'Philly Fries', 'Fries N Gravy', 'Pulled Pork Fries'],
+    itemNamePatterns: ['Greek Fries', 'Philly Fries', 'Fries N Gravy', 'Pulled Pork Fries', 'Jalapeño Popper Fries'],
   },
   { index: 5, label: 'FREE\nFRIES', color: '#E11D2E', categoryName: 'Sides', itemNamePatterns: ['Fries'] },
   { index: 6, label: '1000\nPANINO\nPOINTS', color: '#151515' },

@@ -8,9 +8,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.alpaninos.app",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.alpaninos.app",
@@ -37,7 +40,14 @@
         }
       ],
       "expo-video",
-      "expo-location",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Al Panino's uses your location to show your nearest store and, when you ask, to fill in your address.",
+          "locationAlwaysAndWhenInUsePermission": "Al Panino's uses your location to show your nearest store and, when you ask, to fill in your address. It's only used while you have the app open.",
+          "locationAlwaysPermission": "Al Panino's uses your location to show your nearest store and, when you ask, to fill in your address. It's only used while you have the app open."
+        }
+      ],
       "expo-apple-authentication",
       "expo-web-browser"
     ],
