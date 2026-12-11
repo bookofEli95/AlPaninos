@@ -211,7 +211,8 @@ export default function CartScreen() {
   const [pickedMethod, setPickedMethod] = useState<PayMethod | null>(null);
   const payMethod = pickedMethod && payMethods.includes(pickedMethod) ? pickedMethod : payMethods[0];
   const [pickedTip, setPickedTip] = useState<TipChoice | null>(null);
-  const tipChoice: TipChoice = pickedTip ?? (isCateringOrder ? { kind: 'none' } : { kind: 'percent', percent: 15 });
+  // No tip unless they choose one (as on the website).
+  const tipChoice: TipChoice = pickedTip ?? { kind: 'none' };
   // A free order (a reward) has nothing to pay.
   const nothingToPay = items.length > 0 && grandTotal === 0;
   const usingCard = payMethod === 'online' && !nothingToPay;
