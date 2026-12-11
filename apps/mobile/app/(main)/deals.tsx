@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { supabase } from '../../lib/supabase';
 import { useAuthStore } from '../../store/authStore';
 import { useLocationStore } from '../../store/locationStore';
+import { useLocations } from '../../hooks/useLocations';
 import { useNavStore } from '../../store/navStore';
 import { usePromoStore } from '../../store/promoStore';
 import { appliedPromoFromRow, hasCategoryScope, resolvePromoCategoryIds } from '../../lib/promoEligibility';
@@ -105,20 +106,28 @@ export default function DealsScreen() {
     enabled: !!session?.user?.id,
   });
 
+  // The deals for the current store (the app sets one as soon as the
+  // stores load -- (main)/_layout.tsx). Until it's known, the deals for
+  // every store still show (with the loading cards while the stores are
+  // still loading), never "no offers".
+  const { isLoading: storesLoading } = useLocations();
+  const waitingForStore = !locationId && storesLoading;
   const { data: promotions, isLoading, error } = useQuery({
     queryKey: ['promotions', locationId, session?.user?.id, 'all'],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from('promotions')
-        .select('*')
-        .eq('is_active', true)
-        .or(`location_id.eq.${locationId},location_id.is.null`)
+      let query = (supabase as any).from('promotions').select('*').eq('is_active', true);
+      query = locationId ? query.or(`location_id.eq.${locationId},location_id.is.null`) : query.is('location_id', null);
+      const { data, error } = await query
         .or(`user_id.is.null,user_id.eq.${session?.user?.id}`)
         .order('created_at', { ascending: false });
       if (error) throw error;
       return data;
     },
-    enabled: !!locationId && !!session?.user?.id,
+    enabled: !!session?.user?.id && !waitingForStore,
+    // Keeps the deals on screen while the store's own are added (only for
+    // the same account -- never another account's prizes).
+    placeholderData: (previous: any, previousQuery: any) =>
+      previousQuery?.queryKey?.[2] === session?.user?.id ? previous : undefined,
   });
 
   // The customer's own prizes first -- they're what people are most drawn
@@ -560,7 +569,7 @@ export default function DealsScreen() {
           );
         }}
         ListEmptyComponent={
-          isLoading ? (
+          isLoading || waitingForStore ? (
             <View>
               {[1, 2, 3].map((i) => (
                 <SkeletonBox key={i} height={100} borderRadius={16} style={{ marginBottom: 12 }} />

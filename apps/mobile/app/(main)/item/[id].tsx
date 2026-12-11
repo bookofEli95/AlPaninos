@@ -21,6 +21,7 @@ import { tabularNums } from '../../../lib/typography';
 import { isSoldOut } from '../../../lib/soldOut';
 
 import Photo from '../../../components/Photo';
+import { itemPhoto } from '../../../lib/images';
 const QUICK_INSTRUCTIONS = [
   'Cut in half',
   'Sauce on the side',
@@ -418,6 +419,7 @@ export default function ItemDetailScreen() {
       promoCode: promoCode || undefined,
       imageUrl: data.image_url,
       perPerson: perPerson || undefined,
+      isCatering: data.is_catering || undefined,
     };
 
     // A deal meal waits in the deal until the whole deal is confirmed.
@@ -518,9 +520,9 @@ export default function ItemDetailScreen() {
           )}
         </View>
 
-        {data.image_url ? (
+        {itemPhoto(data) ? (
           <Photo
-            uri={data.image_url}
+            uri={itemPhoto(data)}
             width={Dimensions.get('window').width}
             className="w-full rounded-3xl bg-stone-200 mb-4 shadow-sm"
             style={{ height: 300 }}

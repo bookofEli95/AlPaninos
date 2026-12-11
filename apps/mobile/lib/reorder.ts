@@ -26,7 +26,7 @@ export async function reorderFromOrder(orderId: string): Promise<ReorderResult> 
       unit_price,
       total_price,
       special_instructions,
-      menu_items ( name, is_available, sold_out_until, image_url, per_person ),
+      menu_items ( name, is_available, sold_out_until, image_url, per_person, is_catering ),
       order_item_modifiers (
         modifier_option_id,
         price_adjustment,
@@ -70,6 +70,7 @@ export async function reorderFromOrder(orderId: string): Promise<ReorderResult> 
       specialInstructions: oi.special_instructions || undefined,
       imageUrl: oi.menu_items?.image_url,
       perPerson: oi.menu_items?.per_person || undefined,
+      isCatering: oi.menu_items?.is_catering || undefined,
     };
 
     useCartStore.getState().addItem(cartItem, order.location_id);

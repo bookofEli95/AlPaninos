@@ -23,9 +23,14 @@ export const useLocationStore = create<LocationState>((set) => ({
   locationId: null,
   isLoaded: false,
   pickedThisSession: false,
+  // A store already set by the time this reads (the app picked one while it
+  // was reading) is kept; a failed read still counts as loaded.
   loadSavedLocation: async () => {
-    const id = await SecureStore.getItemAsync(KEY);
-    set({ locationId: id, isLoaded: true });
+    let id: string | null = null;
+    try {
+      id = await SecureStore.getItemAsync(KEY);
+    } catch {}
+    set((state) => ({ locationId: state.locationId ?? id, isLoaded: true }));
   },
   setLocationId: (id: string) => {
     SecureStore.setItemAsync(KEY, id);

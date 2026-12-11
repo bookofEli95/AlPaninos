@@ -19,6 +19,7 @@ import { useFanFavourites } from '../../../hooks/useFanFavourites';
 import { useFavourites } from '../../../hooks/useFavourites';
 
 import Photo from '../../../components/Photo';
+import { categoryPhoto } from '../../../lib/images';
 export default function MenuScreen() {
   const { id: locationId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -513,8 +514,8 @@ export default function MenuScreen() {
                       activeOpacity={0.85}
                       style={styles.tile}
                     >
-                      {cat.image_url ? (
-                        <Photo uri={cat.image_url} width={Dimensions.get('window').width / 2} style={StyleSheet.absoluteFill} />
+                      {categoryPhoto(cat) ? (
+                        <Photo uri={categoryPhoto(cat)} width={Dimensions.get('window').width / 2} style={StyleSheet.absoluteFill} />
                       ) : (
                         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#A61C14', alignItems: 'center', justifyContent: 'center' }]}>
                           <Ionicons name="restaurant-outline" size={36} color="rgba(244,236,225,0.5)" />

@@ -7,6 +7,7 @@ import { groupRepeats } from '../lib/modifiers';
 import { tabularNums } from '../lib/typography';
 
 import Photo from './Photo';
+import { AP_LOGO } from '../lib/images';
 const RED = '#A61C14';
 
 // One line of the cart, kept compact: photo, name, price, and a small
@@ -42,6 +43,10 @@ export default function CartLine({
   // Worth a "More" when it won't fit on one line.
   const canExpand = options.length > 38 || instructions.length > 38 || (!!options && !!instructions);
 
+  // Catering (packages priced per person, or anything off the catering
+  // menu) without a photo shows the AP logo.
+  const photo = item.imageUrl || (item.isCatering || item.perPerson ? AP_LOGO : null);
+
   const change = (quantity: number) => {
     Haptics.impactAsync(quantity < item.quantity ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(
       () => {}
@@ -51,8 +56,8 @@ export default function CartLine({
 
   return (
     <View className={`flex-row px-3.5 py-3 ${last ? '' : 'border-b border-stone-100'}`}>
-      {item.imageUrl ? (
-        <Photo uri={item.imageUrl} width={56} className="w-14 h-14 rounded-xl bg-stone-100" />
+      {photo ? (
+        <Photo uri={photo} width={56} className="w-14 h-14 rounded-xl bg-stone-100" />
       ) : (
         <View className="w-14 h-14 rounded-xl bg-[#FAF6F0] items-center justify-center">
           <Ionicons name="restaurant" size={20} color="#A8A29E" />

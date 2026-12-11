@@ -12,6 +12,8 @@ import { Tabs, usePathname, useRouter, useSegments } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocationStore } from '../../store/locationStore';
+import { useLocations } from '../../hooks/useLocations';
+import { takesOnlineOrders } from '../../lib/launch';
 import { useCartStore } from '../../store/cartStore';
 import { useNavStore } from '../../store/navStore';
 import { tabularNums } from '../../lib/typography';
@@ -77,6 +79,18 @@ export default function MainLayout() {
   useEffect(() => {
     if (!isLoaded) loadSavedLocation();
   }, [isLoaded, loadSavedLocation]);
+
+  // No store saved yet (a first open, with no location shared): the first
+  // store taking online orders becomes the current one, so Deals, the Menu
+  // tab and the rest have a store from the start. It doesn't count as the
+  // customer's own pick -- Home still moves them to their nearest store
+  // when it knows where they are.
+  const { data: stores } = useLocations();
+  useEffect(() => {
+    if (!isLoaded || locationId || !stores?.length) return;
+    const first = stores.find(takesOnlineOrders);
+    if (first) useLocationStore.getState().setNearestLocationId(first.id);
+  }, [isLoaded, locationId, stores]);
 
   const itemCount = useMemo(() => items.reduce((sum, item) => sum + item.quantity, 0), [items]);
   // Same numbers as the cart: after the applied promo, with tax -- so the

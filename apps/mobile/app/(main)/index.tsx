@@ -50,7 +50,7 @@ import { switchStore } from '../../lib/storeSwitch';
 import { useCartBarSpace } from '../../hooks/useCartBarSpace';
 import { canOrderAsap, estimateReadyMinutes, formatDayAndTime, getEtaDisplay, getOrderDays } from '../../lib/orderTiming';
 import OrderTypeSheet from '../../components/OrderTypeSheet';
-import { LAUNCH, isComingSoon, takesOnlineOrders } from '../../lib/launch';
+import { LAUNCH, canChangeStore, isComingSoon, takesOnlineOrders } from '../../lib/launch';
 
 import Photo from '../../components/Photo';
 // Home: a full-screen showcase of the food, and one decision -- Pickup or
@@ -400,6 +400,8 @@ export default function HomeScreen() {
     }
   }, [storedLocationId, orderingLocations]);
   const selectedStatus = selectedStore ? storeStatus(selectedStore.hours, now) : null;
+  // Whether the store line under the order buttons offers "Change".
+  const storeChoice = canChangeStore || LAUNCH.delivery;
   const selectedStoreId: string | null = selectedStore?.id ?? null;
 
   // ---- Time-of-day picks (the row below the hero) ------------------------
@@ -875,8 +877,12 @@ export default function HomeScreen() {
                   </Text>
                 </TouchableOpacity>
               ) : selectedStore ? (
+                // Opens the store / order type sheet -- only when there's a
+                // choice to make (another store, or delivery); with London
+                // alone and pickup only, it's just the store's name and hours.
                 <TouchableOpacity
                   onPress={() => setSheetVisible(true)}
+                  disabled={!storeChoice}
                   activeOpacity={0.8}
                   className="flex-row items-center mt-3.5"
                   hitSlop={{ top: 8, bottom: 8 }}
@@ -894,7 +900,7 @@ export default function HomeScreen() {
                       </View>
                     )}
                   </View>
-                  <Text className="text-[#FFE58A] text-xs font-inter-bold underline">Change</Text>
+                  {storeChoice && <Text className="text-[#FFE58A] text-xs font-inter-bold underline">Change</Text>}
                 </TouchableOpacity>
               ) : null}
             </Animated.View>

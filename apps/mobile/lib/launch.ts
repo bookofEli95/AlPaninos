@@ -22,6 +22,12 @@ export const takesOnlineOrders = (store: { name: string }) => !LAUNCH.orderingSt
 
 export const isComingSoon = (store: { name: string }) => startsWithAny(store.name, LAUNCH.comingSoon);
 
+// A choice of store ("Change" on Home, "Change Location" in More) only once
+// more than one store takes online orders -- with London alone there's
+// nothing to change to. They come back by themselves when St. Thomas is
+// added to orderingStores above.
+export const canChangeStore = !LAUNCH.orderingStores || LAUNCH.orderingStores.length > 1;
+
 // Delivery: everyday orders only while LAUNCH.delivery is on; catering
 // (per-person packages) always.
 export const deliveryAllowed = (items: { perPerson?: boolean }[]) => LAUNCH.delivery || items.some((item) => !!item.perPerson);

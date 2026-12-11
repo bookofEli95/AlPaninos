@@ -25,6 +25,8 @@ export type CartItem = {
   promoCode?: string;
   // A catering package priced per person: the quantity is the headcount.
   perPerson?: boolean;
+  // From the catering menu (shows the AP logo when it has no photo).
+  isCatering?: boolean;
 };
 
 interface AccountCart {

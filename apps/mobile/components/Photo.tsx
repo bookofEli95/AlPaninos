@@ -7,9 +7,10 @@ import { sizedPhoto } from '../lib/images';
 cssInterop(ExpoImage, { className: 'style' });
 
 type Props = Omit<ExpoImageProps, 'source'> & {
-  // The photo's address (a menu photo, a prize picture...); nothing shows
-  // without one.
-  uri: string | null | undefined;
+  // The photo's address (a menu photo, a prize picture...), or a picture
+  // the app carries itself (require(...), e.g. lib/images.ts's AP_LOGO);
+  // nothing shows without one.
+  uri: string | number | null | undefined;
   // How wide it's shown, in points -- picks the right-sized photo
   // (lib/images.ts).
   width: number;
@@ -21,10 +22,15 @@ type Props = Omit<ExpoImageProps, 'source'> & {
 // fading in instead of popping. If the sized copy can't load, the original
 // is used instead.
 export default function Photo({ uri, width, contentFit = 'cover', transition = 180, ...rest }: Props) {
-  const sized = useMemo(() => sizedPhoto(uri, width), [uri, width]);
+  const remote = typeof uri === 'string' ? uri : null;
+  const sized = useMemo(() => sizedPhoto(remote, width), [remote, width]);
   const [useOriginal, setUseOriginal] = useState(false);
   useEffect(() => setUseOriginal(false), [uri]);
-  const src = useOriginal ? uri : sized;
+  // A picture in the app itself: shown as it is, straight away.
+  if (typeof uri === 'number') {
+    return <ExpoImage {...rest} source={uri} contentFit={contentFit} transition={0} />;
+  }
+  const src = useOriginal ? remote : sized;
   if (!src) return null;
   return (
     <ExpoImage
@@ -33,9 +39,9 @@ export default function Photo({ uri, width, contentFit = 'cover', transition = 1
       contentFit={contentFit}
       transition={transition}
       cachePolicy="memory-disk"
-      recyclingKey={uri ?? undefined}
+      recyclingKey={remote ?? undefined}
       onError={(e) => {
-        if (!useOriginal && sized !== uri) setUseOriginal(true);
+        if (!useOriginal && sized !== remote) setUseOriginal(true);
         rest.onError?.(e);
       }}
     />

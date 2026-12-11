@@ -103,6 +103,7 @@ export default function CateringPlanner({ packages }: { packages: PlannerPackage
         modifiers: [{ optionId: choice.id, name: choice.name, price: choice.price }],
         totalPrice: unit * quantity,
         imageUrl: pkg.image_url ?? null,
+        isCatering: true,
       },
       pkg.location_id
     );

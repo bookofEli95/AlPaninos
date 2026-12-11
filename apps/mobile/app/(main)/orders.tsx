@@ -19,6 +19,7 @@ import { tabularNums } from '../../lib/typography';
 import { orderGrandTotal } from '../../lib/payments';
 
 import Photo from '../../components/Photo';
+import { AP_LOGO } from '../../lib/images';
 const STATUS_CONFIG: Record<string, { bg: string; text: string; label: string }> = {
   received: { bg: 'bg-amber-100', text: 'text-amber-800', label: 'Received' },
   preparing: { bg: 'bg-orange-100', text: 'text-orange-800', label: 'Preparing' },
@@ -191,7 +192,9 @@ export default function OrdersScreen() {
           };
           const isFinished = item.status === 'completed' || item.status === 'cancelled';
           const lines: any[] = item.order_items || [];
-          const photos = lines.map((l) => l.menu_items?.image_url).filter(Boolean).slice(0, 3) as string[];
+          const photos: (string | number)[] = lines.map((l) => l.menu_items?.image_url).filter(Boolean).slice(0, 3);
+          // A catering order without photos shows the AP logo.
+          if (!photos.length && item.is_catering) photos.push(AP_LOGO);
           const names = lines.map((l) =>
             l.menu_items?.per_person
               ? `${l.menu_items?.name ?? 'Item'} for ${l.quantity}`
@@ -232,7 +235,7 @@ export default function OrdersScreen() {
                   {photos.length ? (
                     photos.map((uri, i) => (
                       <Photo
-                        key={uri + i}
+                        key={`${uri}-${i}`}
                         uri={uri}
                         width={56}
                         className="w-14 h-14 rounded-2xl bg-stone-200 border-2 border-white"

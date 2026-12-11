@@ -11,6 +11,7 @@ import { useFavourites } from '../hooks/useFavourites';
 import { isSoldOut } from '../lib/soldOut';
 
 import Photo from './Photo';
+import { itemPhoto } from '../lib/images';
 const RED = '#A61C14';
 
 type Props = {
@@ -84,8 +85,8 @@ export default function MenuItemGridTile({ item, isSimpleCategory, dealTag }: Pr
         style={styles.card}
       >
         <View>
-          {item.image_url ? (
-            <Photo uri={item.image_url} width={Dimensions.get('window').width / 2} style={[styles.photo, soldOut && { opacity: 0.45 }]} />
+          {itemPhoto(item) ? (
+            <Photo uri={itemPhoto(item)} width={Dimensions.get('window').width / 2} style={[styles.photo, soldOut && { opacity: 0.45 }]} />
           ) : (
             <View style={[styles.photo, { alignItems: 'center', justifyContent: 'center' }]}>
               <Ionicons name="restaurant" size={28} color="#A8A29E" />

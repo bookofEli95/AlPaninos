@@ -7,7 +7,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
 import { useLocations } from '../../hooks/useLocations';
 import { storeStatus } from '../../lib/hours';
-import { isComingSoon } from '../../lib/launch';
+import { canChangeStore, isComingSoon } from '../../lib/launch';
 import AccountSetupSheet from '../../components/AccountSetupSheet';
 import GuestJoinCard from '../../components/GuestJoinCard';
 import { confirmSwitchToExistingAccount, signOutToLogin as signOutToLoginScreen, welcomeNewAccount } from '../../lib/guestSession';
@@ -16,7 +16,8 @@ import { needsPassword } from '../../lib/account';
 import { openDirections } from '../../lib/directions';
 
 const MENU_ITEMS = [
-  { label: 'Change Location', icon: 'location-outline', route: '/(main)' },
+  // Only while there's another store to change to (lib/launch.ts).
+  ...(canChangeStore ? [{ label: 'Change Location', icon: 'location-outline', route: '/(main)' }] : []),
   { label: 'Notifications', icon: 'notifications-outline', route: '/(main)/settings' },
   { label: 'Customer Support', icon: 'help-buoy-outline', route: '/(main)/customer-support' },
   { label: 'Privacy Policy', icon: 'shield-checkmark-outline', route: '/(main)/privacy' },
