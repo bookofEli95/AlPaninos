@@ -1,7 +1,8 @@
 import "../global.css";
 import { useEffect, useState, useRef } from "react";
 import { View, StyleSheet, Dimensions, LogBox, AppState, Platform } from "react-native";
-import { Stack, useRouter, useSegments, SplashScreen } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { useFonts } from "expo-font";
 import {
@@ -30,7 +31,13 @@ import { useAuthStore } from "../store/authStore";
 import { registerForPushNotificationsAsync, savePushToken } from "../lib/pushNotifications";
 import AlertHost from "../components/AlertHost";
 
+// The phone's launch screen (set in app.json: the intro's red with the cream
+// AP stamp) stays up until the intro is ready to play, then fades quickly
+// into it -- no white or empty screen in between.
 SplashScreen.preventAutoHideAsync().catch(() => {});
+try {
+  SplashScreen.setOptions({ duration: 120, fade: true });
+} catch {}
 // Data counts as fresh for 30 seconds: popping out of the app briefly (to
 // copy an email code, say) and straight back doesn't reload everything on
 // screen, but a real break does (see the focus hookup below). Screens that
@@ -58,12 +65,18 @@ LogBox.ignoreLogs([
 ]);
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// The launch animation's colours: the red is the logo image's own
-// background, so the logo sits seamlessly on the curtains.
+// The launch animation's colours. The phone's launch screen (app.json,
+// expo-splash-screen) is the same red, so it hands over seamlessly.
 const LAUNCH_RED = '#AE1807';
 const LAUNCH_GOLD = '#FFC72C';
 const LOGO_SIZE = 220;
-const BEAMS_SIZE = Math.max(SCREEN_WIDTH, SCREEN_HEIGHT) * 1.5;
+// Just big enough for the turning beams to reach the screen's corners (the
+// diagonal), plus room for the shake -- anything bigger is wasted drawing
+// on every frame.
+const BEAMS_SIZE = (() => {
+  const screen = Dimensions.get('screen');
+  return Math.ceil(Math.hypot(Math.max(screen.width, SCREEN_WIDTH), Math.max(screen.height, SCREEN_HEIGHT))) + 40;
+})();
 const SPARK_COUNT = 16;
 
 // One of the gold sparks that fly off the logo when it slams down -- all of
@@ -130,9 +143,9 @@ export default function Layout() {
   });
   const fontsReady = fontsLoaded || !!fontError;
 
-  // The launch animation (about 1.4s, once the app is ready to show):
+  // The launch animation (about 1.3s, once the app is ready to show):
   //   * the logo is flung in -- a full spin while it zooms down from 3.2x --
-  //     and slams onto the red stage;
+  //     hangs for a split second, then stamps down onto the red stage;
   //   * impact: a thud, the screen shakes, a cream then a gold shockwave
   //     ring blast out, gold sparks fly, and gold spotlight beams flare on
   //     and keep turning;
@@ -252,63 +265,84 @@ export default function Layout() {
 
     SplashScreen.hideAsync().catch(() => {});
 
-    const fling = { duration: 450, easing: Easing.bezier(0.12, 1, 0.2, 1) };
+    // The logo flies in spinning to just above the stage, hangs for a split
+    // second, then stamps down, speeding up into the hit -- and the thud,
+    // shockwave and shake go off the moment it lands (not after it's sat
+    // there).
+    const FLY_IN_MS = 200;
+    const STAMP_MS = 90;
     const openCurtains = { duration: 480, easing: Easing.bezier(0.6, 0, 0.2, 1) };
     const halfHeight = SCREEN_HEIGHT / 2 + 50;
 
     beamsRotation.value = withRepeat(withTiming(360, { duration: 12000, easing: Easing.linear }), -1, false);
     logoOpacity.value = withTiming(1, { duration: 80 });
-    logoRotate.value = withTiming(0, fling);
-    logoScale.value = withTiming(0.9, fling, (finished) => {
-      if (!finished) return;
-      runOnJS(launchThud)();
-      logoScale.value = withSpring(1, { damping: 11, stiffness: 170 });
-      shakeX.value = withSequence(
-        withTiming(10, { duration: 35 }),
-        withTiming(-8, { duration: 40 }),
-        withTiming(6, { duration: 40 }),
-        withTiming(-3, { duration: 40 }),
-        withTiming(0, { duration: 40 })
-      );
-      shakeY.value = withSequence(
-        withTiming(-6, { duration: 35 }),
-        withTiming(5, { duration: 40 }),
-        withTiming(-2, { duration: 40 }),
-        withTiming(0, { duration: 45 })
-      );
-      ringScale.value = withTiming(3.2, { duration: 440, easing: Easing.out(Easing.cubic) });
-      ringOpacity.value = withSequence(
-        withTiming(0.95, { duration: 20 }),
-        withTiming(0, { duration: 420, easing: Easing.out(Easing.cubic) })
-      );
-      ring2Scale.value = withDelay(80, withTiming(4, { duration: 500, easing: Easing.out(Easing.cubic) }));
-      ring2Opacity.value = withDelay(
-        80,
-        withSequence(withTiming(0.9, { duration: 30 }), withTiming(0, { duration: 470, easing: Easing.out(Easing.cubic) }))
-      );
-      sparkProgress.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.quad) });
-      beamsOpacity.value = withSequence(withTiming(1, { duration: 80 }), withTiming(0.55, { duration: 400 }));
-      shineSweep.value = withDelay(150, withTiming(1, { duration: 450, easing: Easing.inOut(Easing.quad) }));
+    logoRotate.value = withTiming(0, { duration: FLY_IN_MS + STAMP_MS, easing: Easing.out(Easing.cubic) });
+    logoScale.value = withSequence(
+      withTiming(1.25, { duration: FLY_IN_MS, easing: Easing.out(Easing.cubic) }),
+      withTiming(0.9, { duration: STAMP_MS, easing: Easing.in(Easing.quad) }, (finished) => {
+        if (!finished) return;
+        runOnJS(launchThud)();
+        logoScale.value = withSpring(1, { damping: 11, stiffness: 170 });
+        shakeX.value = withSequence(
+          withTiming(10, { duration: 35 }),
+          withTiming(-8, { duration: 40 }),
+          withTiming(6, { duration: 40 }),
+          withTiming(-3, { duration: 40 }),
+          withTiming(0, { duration: 40 })
+        );
+        shakeY.value = withSequence(
+          withTiming(-6, { duration: 35 }),
+          withTiming(5, { duration: 40 }),
+          withTiming(-2, { duration: 40 }),
+          withTiming(0, { duration: 45 })
+        );
+        ringScale.value = withTiming(3.2, { duration: 440, easing: Easing.out(Easing.cubic) });
+        ringOpacity.value = withSequence(
+          withTiming(0.95, { duration: 20 }),
+          withTiming(0, { duration: 420, easing: Easing.out(Easing.cubic) })
+        );
+        ring2Scale.value = withDelay(80, withTiming(4, { duration: 500, easing: Easing.out(Easing.cubic) }));
+        ring2Opacity.value = withDelay(
+          80,
+          withSequence(withTiming(0.9, { duration: 30 }), withTiming(0, { duration: 470, easing: Easing.out(Easing.cubic) }))
+        );
+        sparkProgress.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.quad) });
+        beamsOpacity.value = withSequence(withTiming(1, { duration: 80 }), withTiming(0.55, { duration: 400 }));
+        shineSweep.value = withDelay(150, withTiming(1, { duration: 450, easing: Easing.inOut(Easing.quad) }));
 
-      // Exit: the logo rushes at you and fades as the curtains split open.
-      const exitDelay = 480;
-      logoScale.value = withDelay(exitDelay, withTiming(5, { duration: 380, easing: Easing.in(Easing.cubic) }));
-      logoOpacity.value = withDelay(exitDelay, withTiming(0, { duration: 330 }));
-      beamsOpacity.value = withDelay(exitDelay + 60, withTiming(0, { duration: 260 }));
-      curtainTop.value = withDelay(exitDelay + 60, withTiming(-halfHeight, openCurtains));
-      curtainBottom.value = withDelay(
-        exitDelay + 60,
-        withTiming(halfHeight, openCurtains, (done) => {
-          if (done) runOnJS(setSplashComplete)(true);
-        })
-      );
-    });
+        // Exit: the logo rushes at you and fades as the curtains split open.
+        const exitDelay = 480;
+        logoScale.value = withDelay(exitDelay, withTiming(5, { duration: 380, easing: Easing.in(Easing.cubic) }));
+        logoOpacity.value = withDelay(exitDelay, withTiming(0, { duration: 330 }));
+        beamsOpacity.value = withDelay(exitDelay + 60, withTiming(0, { duration: 260 }));
+        curtainTop.value = withDelay(exitDelay + 60, withTiming(-halfHeight, openCurtains));
+        curtainBottom.value = withDelay(
+          exitDelay + 60,
+          withTiming(halfHeight, openCurtains, (done) => {
+            if (done) runOnJS(setSplashComplete)(true);
+          })
+        );
+      })
+    );
 
     // Safety net: never leave the curtains closed if the animation is
     // interrupted.
     const fallback = setTimeout(() => setSplashComplete(true), 3500);
     return () => clearTimeout(fallback);
   }, [isInitialized, segments, fontsReady]);
+
+  // Safety net: if the app still isn't ready after 8 seconds (a very slow
+  // connection, say), take the launch screen and curtains down anyway rather
+  // than leave the phone stuck on them.
+  useEffect(() => {
+    const giveUp = setTimeout(() => {
+      if (launchStarted.current) return;
+      launchStarted.current = true;
+      SplashScreen.hideAsync().catch(() => {});
+      setSplashComplete(true);
+    }, 8000);
+    return () => clearTimeout(giveUp);
+  }, []);
 
   const animatedTopCurtain = useAnimatedStyle(() => ({
     transform: [{ translateY: curtainTop.value }],
