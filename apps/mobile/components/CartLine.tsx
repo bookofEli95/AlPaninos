@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, Pressable } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import type { CartItem } from '../store/cartStore';
 import { groupRepeats } from '../lib/modifiers';
 import { tabularNums } from '../lib/typography';
 
+import Photo from './Photo';
 const RED = '#A61C14';
 
 // One line of the cart, kept compact: photo, name, price, and a small
@@ -51,7 +52,7 @@ export default function CartLine({
   return (
     <View className={`flex-row px-3.5 py-3 ${last ? '' : 'border-b border-stone-100'}`}>
       {item.imageUrl ? (
-        <Image source={{ uri: item.imageUrl }} className="w-14 h-14 rounded-xl bg-stone-100" resizeMode="cover" />
+        <Photo uri={item.imageUrl} width={56} className="w-14 h-14 rounded-xl bg-stone-100" />
       ) : (
         <View className="w-14 h-14 rounded-xl bg-[#FAF6F0] items-center justify-center">
           <Ionicons name="restaurant" size={20} color="#A8A29E" />

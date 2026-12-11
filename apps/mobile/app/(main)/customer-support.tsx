@@ -1,17 +1,6 @@
 import React from 'react';
 import { useState, useCallback, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Linking,
-  Image,
-  Keyboard,
-  StyleSheet,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Linking, Keyboard, StyleSheet } from 'react-native';
 import { Alert } from '../../lib/alert';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,6 +15,7 @@ import SkeletonBox from '../../components/Skeleton';
 import { orderItemsSummary, orderPickSubtitle } from '../../lib/supportOrders';
 import { tabularNums } from '../../lib/typography';
 
+import Photo from '../../components/Photo';
 const RED = '#A61C14';
 const SUPPORT_PHONE = '(548) 866-0420';
 const SUPPORT_PHONE_DIAL = '+15488660420';
@@ -448,7 +438,7 @@ function OrderPickRow({
       style={[styles.orderRow, divider && styles.orderRowDivider, selected && styles.orderRowSelected]}
     >
       {photo ? (
-        <Image source={{ uri: photo }} style={styles.orderPhoto} />
+        <Photo uri={photo} width={44} style={styles.orderPhoto} />
       ) : (
         <View style={[styles.orderPhoto, styles.orderPhotoEmpty]}>
           <Ionicons name="receipt-outline" size={18} color="#A8A29E" />

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Alert } from '../../lib/alert';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ import { reorderFromOrder } from '../../lib/reorder';
 import { tabularNums } from '../../lib/typography';
 import { orderGrandTotal } from '../../lib/payments';
 
+import Photo from '../../components/Photo';
 const STATUS_CONFIG: Record<string, { bg: string; text: string; label: string }> = {
   received: { bg: 'bg-amber-100', text: 'text-amber-800', label: 'Received' },
   preparing: { bg: 'bg-orange-100', text: 'text-orange-800', label: 'Preparing' },
@@ -230,9 +231,10 @@ export default function OrdersScreen() {
                 <View className="flex-row mr-3">
                   {photos.length ? (
                     photos.map((uri, i) => (
-                      <Image
+                      <Photo
                         key={uri + i}
-                        source={{ uri }}
+                        uri={uri}
+                        width={56}
                         className="w-14 h-14 rounded-2xl bg-stone-200 border-2 border-white"
                         style={{ marginLeft: i === 0 ? 0 : -16 }}
                       />

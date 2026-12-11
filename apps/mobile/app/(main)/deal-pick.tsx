@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList, Image, ScrollView, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, ScrollView, Dimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,7 @@ import { isDropOrderable } from '../../lib/drops';
 import { dealValue } from '../../components/DealCard';
 import SkeletonBox from '../../components/Skeleton';
 
+import Photo from '../../components/Photo';
 // Picking one meal for a Mix & Match deal: the deal's own menu -- only the
 // categories it covers (e.g. The Mob and Al's Wraps), nothing else to get
 // lost in. Tapping a dish opens it in "Confirm Meal 2" mode, which puts it
@@ -165,7 +166,7 @@ export default function DealPickScreen() {
               style={{ width: TILE }}
             >
               {item.image_url ? (
-                <Image source={{ uri: item.image_url }} style={{ width: TILE, height: TILE * 0.8 }} resizeMode="cover" />
+                <Photo uri={item.image_url} width={TILE} style={{ width: TILE, height: TILE * 0.8 }} />
               ) : (
                 <View style={{ width: TILE, height: TILE * 0.8 }} className="bg-[#FAF6F0] items-center justify-center">
                   <Ionicons name="restaurant-outline" size={30} color="#A8A29E" />

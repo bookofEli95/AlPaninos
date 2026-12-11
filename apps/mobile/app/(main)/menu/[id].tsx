@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, FlatList, Image, ScrollView, Dimensions, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, Dimensions, StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { isPromoUsed, useUsedPromoCodes } from '../../../hooks/useUsedPromoCodes';
 import { bestCategoryDeal, dealTagLabel } from '../../../lib/categoryDeals';
@@ -18,6 +18,7 @@ import { dropLabel, dropState, isDropOrderable, isDropVisible } from '../../../l
 import { useFanFavourites } from '../../../hooks/useFanFavourites';
 import { useFavourites } from '../../../hooks/useFavourites';
 
+import Photo from '../../../components/Photo';
 export default function MenuScreen() {
   const { id: locationId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -427,7 +428,7 @@ export default function MenuScreen() {
                     style={{ width: 148 }}
                   >
                     {item.image_url ? (
-                      <Image source={{ uri: item.image_url }} style={{ width: 148, height: 110 }} resizeMode="cover" />
+                      <Photo uri={item.image_url} width={148} style={{ width: 148, height: 110 }} />
                     ) : (
                       <View style={{ width: 148, height: 110 }} className="bg-[#FAF6F0] items-center justify-center">
                         <Ionicons name="restaurant-outline" size={28} color="#A8A29E" />
@@ -473,7 +474,7 @@ export default function MenuScreen() {
                     style={{ width: 148 }}
                   >
                     {item.image_url ? (
-                      <Image source={{ uri: item.image_url }} style={{ width: 148, height: 110 }} resizeMode="cover" />
+                      <Photo uri={item.image_url} width={148} style={{ width: 148, height: 110 }} />
                     ) : (
                       <View style={{ width: 148, height: 110 }} className="bg-[#FAF6F0] items-center justify-center">
                         <Ionicons name="restaurant-outline" size={28} color="#A8A29E" />
@@ -513,7 +514,7 @@ export default function MenuScreen() {
                       style={styles.tile}
                     >
                       {cat.image_url ? (
-                        <Image source={{ uri: cat.image_url }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                        <Photo uri={cat.image_url} width={Dimensions.get('window').width / 2} style={StyleSheet.absoluteFill} />
                       ) : (
                         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#A61C14', alignItems: 'center', justifyContent: 'center' }]}>
                           <Ionicons name="restaurant-outline" size={36} color="rgba(244,236,225,0.5)" />

@@ -1,13 +1,5 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Image,
-  Keyboard,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Keyboard, Dimensions } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -28,6 +20,7 @@ import { shadowSm } from '../../../lib/shadows';
 import { tabularNums } from '../../../lib/typography';
 import { isSoldOut } from '../../../lib/soldOut';
 
+import Photo from '../../../components/Photo';
 const QUICK_INSTRUCTIONS = [
   'Cut in half',
   'Sauce on the side',
@@ -526,11 +519,11 @@ export default function ItemDetailScreen() {
         </View>
 
         {data.image_url ? (
-          <Image
-            source={{ uri: data.image_url }}
+          <Photo
+            uri={data.image_url}
+            width={Dimensions.get('window').width}
             className="w-full rounded-3xl bg-stone-200 mb-4 shadow-sm"
             style={{ height: 300 }}
-            resizeMode="cover"
           />
         ) : (
           <View className="w-full h-40 rounded-3xl bg-stone-200/60 items-center justify-center mb-4">

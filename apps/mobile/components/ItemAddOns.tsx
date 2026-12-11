@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { useCartStore } from '../store/cartStore';
 import { notSoldOutFilter } from '../lib/soldOut';
 
+import Photo from './Photo';
 type Suggestion = { menuItemId: string; name: string; basePrice: number; imageUrl: string | null };
 
 // "Goes great with..." on the item page, just above the Add button: a row
@@ -93,7 +94,7 @@ export default function ItemAddOns({
               style={{ width: 132 }}
             >
               {s.imageUrl ? (
-                <Image source={{ uri: s.imageUrl }} style={{ width: 132, height: 92 }} resizeMode="cover" />
+                <Photo uri={s.imageUrl} width={132} style={{ width: 132, height: 92 }} />
               ) : (
                 <View style={{ width: 132, height: 92 }} className="bg-[#FAF6F0] items-center justify-center">
                   <Ionicons name="fast-food-outline" size={24} color="#A8A29E" />

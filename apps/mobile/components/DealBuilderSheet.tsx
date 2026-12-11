@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Pressable } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -15,6 +15,7 @@ import { requiredMeals, useDealBuilderStore } from '../store/dealBuilderStore';
 import { useCartStore } from '../store/cartStore';
 import { dealValue } from './DealCard';
 
+import Photo from './Photo';
 // Building a Mix & Match deal, meal by meal:
 //   * a progress bar to the deal ("1 of 2 -- pick 1 more to unlock 20% off")
 //     -- people push harder the closer they are to a goal;
@@ -193,7 +194,7 @@ export default function DealBuilderSheet({
                 <View key={`slot-${i}`}>
                   <View style={styles.filledSlot}>
                     {meal.item.imageUrl ? (
-                      <Image source={{ uri: meal.item.imageUrl }} style={styles.mealPhoto} />
+                      <Photo uri={meal.item.imageUrl} width={72} style={styles.mealPhoto} />
                     ) : (
                       <View style={[styles.mealPhoto, { alignItems: 'center', justifyContent: 'center' }]}>
                         <Ionicons name="restaurant" size={22} color="#A8A29E" />

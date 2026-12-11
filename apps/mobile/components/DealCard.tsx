@@ -1,9 +1,10 @@
-import { View, Text, Image, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator, StyleSheet, Dimensions } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { describePromoRequirements } from '../lib/promoEligibility';
 import { isBundleDeal } from '../store/dealBuilderStore';
 
+import Photo from './Photo';
 // One offer on the Deals tab, drawn as a coupon -- the shape people already
 // read as "a deal I've got":
 //   * left: the value, big (25% / $7 / FREE) over a real photo of the food
@@ -122,7 +123,7 @@ export default function DealCard({
         >
           {/* The value, over the food */}
           <View style={[styles.panel, { backgroundColor: personal ? RED_DARK : RED }]}>
-            {!!photo && <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+            {!!photo && <Photo uri={photo} width={Dimensions.get('window').width} style={StyleSheet.absoluteFill} />}
             <View
               style={[
                 StyleSheet.absoluteFill,

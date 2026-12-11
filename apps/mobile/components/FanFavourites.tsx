@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, FlatList } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '../lib/supabase';
@@ -7,6 +7,7 @@ import { useCartStore } from '../store/cartStore';
 import { useFanFavourites } from '../hooks/useFanFavourites';
 import { tabularNums } from '../lib/typography';
 
+import Photo from './Photo';
 // "Fan Favourites" in the Secret Mob: the combos customers order most here,
 // each one tap to add exactly as the fans have it.
 export default function FanFavourites({ locationId }: { locationId: string }) {
@@ -71,7 +72,7 @@ export default function FanFavourites({ locationId }: { locationId: string }) {
           return (
             <View className="bg-white rounded-2xl border border-stone-200 mr-2.5 overflow-hidden" style={{ width: 168 }}>
               {fav.image_url ? (
-                <Image source={{ uri: fav.image_url }} className="w-full h-20 bg-stone-200" resizeMode="cover" />
+                <Photo uri={fav.image_url} width={168} className="w-full h-20 bg-stone-200" />
               ) : (
                 <View className="w-full h-20 bg-[#FAF6F0] items-center justify-center">
                   <Ionicons name="restaurant" size={22} color="#A8A29E" />

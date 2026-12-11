@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -17,6 +18,18 @@ import { supabase } from './supabase';
 //     bundle ID (plus host.exp.Exponent to try it in Expo Go) in Supabase.
 //   * Supabase > Authentication > URL Configuration > Redirect URLs:
 //     alpaninos://** and exp://** (Google sends the customer back there).
+//   * Google on iPhone, natively (Google's own account sheet, no "wants to
+//     use ... to sign in" browser prompt): an iOS OAuth client in Google
+//     Cloud for com.alpaninos.app, its ID in EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
+//     (app.config.js adds its URL scheme to the build) and in Supabase's
+//     Google "Client IDs", the web client ID in
+//     EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID, and "Skip nonce checks" on (the
+//     free sign-in library can't pass one). Without these -- or if it
+//     fails -- Google sign-in uses the browser, as before. Android always
+//     uses the browser (no prompt there).
+
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || '';
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '';
 
 export type SignInResult = 'signed-in' | 'cancelled';
 
@@ -52,6 +65,51 @@ export async function signInWithApple(): Promise<SignInResult> {
 }
 
 export async function signInWithGoogle(): Promise<SignInResult> {
+  const native = await signInWithGoogleNatively().catch((e) => {
+    console.warn('Native Google sign-in failed, using the browser:', e);
+    return 'unavailable' as const;
+  });
+  if (native !== 'unavailable') return native;
+  return signInWithGoogleInBrowser();
+}
+
+// Google's own sign-in sheet on iPhone, then the ID token straight to
+// Supabase (like Apple's). 'unavailable' when it isn't set up in this build
+// or Supabase won't take the token -- the browser sign-in still works.
+async function signInWithGoogleNatively(): Promise<SignInResult | 'unavailable'> {
+  if (Platform.OS !== 'ios' || !GOOGLE_IOS_CLIENT_ID) return 'unavailable';
+  // Not in Expo Go: it has no Google sign-in built in.
+  if (Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient') return 'unavailable';
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { GoogleSignin, isSuccessResponse, isErrorWithCode, statusCodes } = require('@react-native-google-signin/google-signin');
+  GoogleSignin.configure({ iosClientId: GOOGLE_IOS_CLIENT_ID, ...(GOOGLE_WEB_CLIENT_ID ? { webClientId: GOOGLE_WEB_CLIENT_ID } : {}) });
+
+  let response: any;
+  try {
+    response = await GoogleSignin.signIn();
+  } catch (e: any) {
+    if (isErrorWithCode(e) && e.code === statusCodes.IN_PROGRESS) return 'cancelled';
+    throw e;
+  }
+  if (!isSuccessResponse(response)) return 'cancelled';
+  const token = response.data?.idToken;
+  if (!token) throw new Error('No ID token from Google');
+
+  const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'google', token });
+  // Forget Google's own sign-in on the phone, so the next sign-in can pick
+  // an account again (Supabase keeps the customer signed in).
+  GoogleSignin.signOut().catch(() => {});
+  if (error) {
+    // Usually set-up (client ID or nonce settings in Supabase): log it and
+    // let the browser sign-in carry on.
+    console.warn('Supabase rejected the Google token:', error.message);
+    return 'unavailable';
+  }
+  await fillProfileName(data.user, response.data.user?.givenName, response.data.user?.familyName);
+  return 'signed-in';
+}
+
+async function signInWithGoogleInBrowser(): Promise<SignInResult> {
   // Where Google sends the customer back to: alpaninos://auth-callback in the
   // app (app/(auth)/auth-callback.tsx), an exp:// address in Expo Go.
   const redirectTo = Linking.createURL('auth-callback');

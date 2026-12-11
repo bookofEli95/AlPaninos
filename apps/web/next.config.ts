@@ -8,6 +8,12 @@ const supabaseHost = supabaseUrl ? new URL(supabaseUrl) : null;
 const nextConfig: NextConfig = {
   images: {
     qualities: [75, 85],
+    // Resized photos are kept for a week (the default is 4 hours): the app
+    // asks this same service for its photos (apps/mobile/lib/images.ts), so
+    // this keeps the resizing work -- and the image allowance -- low. A
+    // photo replaced under the same file name can take up to a week to
+    // change; upload it under a new name to show it at once.
+    minimumCacheTTL: 604800,
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
       ...(supabaseHost

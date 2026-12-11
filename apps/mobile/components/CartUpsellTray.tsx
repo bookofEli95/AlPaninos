@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { useCartStore, CartItem } from '../store/cartStore';
 import { notSoldOutFilter } from '../lib/soldOut';
 
+import Photo from './Photo';
 type UpsellItem = { id: string; name: string; base_price: number; image_url: string | null; hasModifiers: boolean };
 
 // Candidates come straight off each item's own upsell_group column (see the
@@ -168,7 +169,7 @@ export default function CartUpsellTray({
               style={{ width: 216 }}
             >
               {upsellItem.image_url ? (
-                <Image source={{ uri: upsellItem.image_url }} className="w-12 h-12 rounded-xl bg-stone-200" resizeMode="cover" />
+                <Photo uri={upsellItem.image_url} width={48} className="w-12 h-12 rounded-xl bg-stone-200" />
               ) : (
                 <View className="w-12 h-12 rounded-xl bg-[#FAF6F0]" />
               )}

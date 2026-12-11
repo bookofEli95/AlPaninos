@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Image, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { Alert } from '../../lib/alert';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +41,7 @@ import ReferralCard from '../../components/ReferralCard';
 import BirthdaySheet from '../../components/BirthdaySheet';
 import { BIRTHDAY_TREAT, formatBirthday, tooCloseForThisYear } from '../../lib/birthday';
 
+import Photo from '../../components/Photo';
 const RED = '#A61C14';
 const RED_DARK = '#85140E';
 const GOLD = '#FFC72C';
@@ -773,7 +774,7 @@ export default function ProfileScreen() {
             <Animated.View entering={FadeInDown.duration(500).delay(240)} style={styles.ticket}>
               <View style={styles.ticketImageWrap}>
                 {prizeImage ? (
-                  <Image source={{ uri: prizeImage }} style={styles.ticketImage} resizeMode="cover" />
+                  <Photo uri={prizeImage} width={160} style={styles.ticketImage} />
                 ) : (
                   <Ionicons name="trophy" size={34} color={GOLD} />
                 )}
@@ -835,7 +836,7 @@ export default function ProfileScreen() {
             <Animated.View entering={FadeInDown.duration(500).delay(260)} style={styles.ticket}>
               <View style={styles.ticketImageWrap}>
                 {birthdayImage ? (
-                  <Image source={{ uri: birthdayImage }} style={styles.ticketImage} resizeMode="cover" />
+                  <Photo uri={birthdayImage} width={160} style={styles.ticketImage} />
                 ) : (
                   <Ionicons name="gift" size={34} color={GOLD} />
                 )}
@@ -904,7 +905,7 @@ export default function ProfileScreen() {
             <View className="flex-1 bg-white rounded-2xl border border-stone-200 shadow-sm p-4">
               <View className="flex-row items-center mb-2">
                 {usualItem?.image_url ? (
-                  <Image source={{ uri: usualItem.image_url }} className="w-7 h-7 rounded-lg bg-stone-100" />
+                  <Photo uri={usualItem.image_url} width={28} className="w-7 h-7 rounded-lg bg-stone-100" />
                 ) : (
                   <Ionicons name="heart" size={18} color={RED} />
                 )}

@@ -36,6 +36,7 @@ import { WHEEL_SEGMENTS, WHEEL_SEGMENT_ANGLE } from '../../lib/wheelPrizes';
 import { fetchPrizeShowcaseImage } from '../../lib/prizeRedemption';
 import ConfettiBurst from '../../components/ConfettiBurst';
 
+import Photo from '../../components/Photo';
 const SCREEN = Dimensions.get('window');
 
 // RING_MARGIN is the thick gold rim and its bulbs outside the wheel's own
@@ -1382,10 +1383,10 @@ export default function SpinWheelScreen() {
                     <ActivityIndicator color={GOLD} size="large" />
                   </View>
                 ) : prizeImageUrl ? (
-                  <Image
-                    source={{ uri: prizeImageUrl }}
+                  <Photo
+                    uri={prizeImageUrl}
+                    width={240}
                     className="w-full h-full rounded-full"
-                    resizeMode="cover"
                     // A missing file shows the icon rather than an empty frame.
                     onError={() => setPrizeImageUrl(null)}
                   />

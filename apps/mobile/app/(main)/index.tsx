@@ -52,6 +52,7 @@ import { canOrderAsap, estimateReadyMinutes, formatDayAndTime, getEtaDisplay, ge
 import OrderTypeSheet from '../../components/OrderTypeSheet';
 import { LAUNCH, isComingSoon, takesOnlineOrders } from '../../lib/launch';
 
+import Photo from '../../components/Photo';
 // Home: a full-screen showcase of the food, and one decision -- Pickup or
 // Delivery -- from the store that's already picked for them. Everything
 // else (a live order, the latest drop, their usual, time-of-day picks and
@@ -84,7 +85,13 @@ function HeroSlide({ uri, active }: { uri: string; active: boolean }) {
     }
   }, [active, opacity, scale]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: scale.value }] }));
-  return <Animated.Image source={{ uri }} style={[StyleSheet.absoluteFill, style]} resizeMode="cover" />;
+  // Sized for the hero's height: the photo fills it (cropping the sides),
+  // so a landscape photo is shown wider than the screen.
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]}>
+      <Photo uri={uri} width={HERO_HEIGHT} style={StyleSheet.absoluteFill} transition={0} />
+    </Animated.View>
+  );
 }
 
 // A store card's Pickup / Delivery button: outlined (neither one looks
@@ -733,10 +740,11 @@ export default function HomeScreen() {
   const deliveryMinutes = estimateReadyMinutes('delivery', orderSize, rushMinutes);
   // The same rule as the cart (lib/orderTiming): "ready in ~20 min" only
   // when the store can make it now; otherwise the earliest time it can,
-  // e.g. "Order ahead for tomorrow at 11:30 AM".
+  // e.g. "Order ahead for 11:30 AM" (today) or "Order ahead for tomorrow
+  // at 11:30 AM" -- formatDayAndTime says "at 11:30 AM" for today.
   const orderAheadLine = (type: 'pickup' | 'delivery') => {
     const first = getOrderDays(selectedStore?.hours, type, orderSize, rushMinutes, now)[0]?.slots[0];
-    return first ? `Order ahead for ${formatDayAndTime(first.time, now)}` : 'Order ahead for later';
+    return first ? `Order ahead for ${formatDayAndTime(first.time, now).replace(/^at /, '')}` : 'Order ahead for later';
   };
   const pickupNow = canOrderAsap(selectedStore?.hours, 'pickup', orderSize, rushMinutes, now);
   const deliveryNow = canOrderAsap(selectedStore?.hours, 'delivery', orderSize, rushMinutes, now);
@@ -969,7 +977,7 @@ export default function HomeScreen() {
               className="bg-[#1C1917] rounded-2xl p-3.5 mb-4 flex-row items-center"
             >
               {featuredDrop.image_url ? (
-                <Image source={{ uri: featuredDrop.image_url }} className="w-12 h-12 rounded-xl mr-3 bg-stone-700" resizeMode="cover" />
+                <Photo uri={featuredDrop.image_url} width={48} className="w-12 h-12 rounded-xl mr-3 bg-stone-700" />
               ) : (
                 <View className="w-12 h-12 rounded-xl mr-3 bg-[#A61C14] items-center justify-center">
                   <Ionicons name="flame" size={22} color="#F4ECE1" />
@@ -999,7 +1007,7 @@ export default function HomeScreen() {
               className="bg-white rounded-2xl border border-stone-200 shadow-sm p-3.5 mb-4 flex-row items-center"
             >
               {usualOrder.image_url ? (
-                <Image source={{ uri: usualOrder.image_url }} className="w-14 h-14 rounded-xl mr-3 bg-stone-100" resizeMode="cover" />
+                <Photo uri={usualOrder.image_url} width={56} className="w-14 h-14 rounded-xl mr-3 bg-stone-100" />
               ) : (
                 <View className="w-14 h-14 rounded-xl bg-[#FAF6F0] items-center justify-center mr-3">
                   <Ionicons name="bag-handle" size={22} color="#A61C14" />
@@ -1033,7 +1041,7 @@ export default function HomeScreen() {
               className="bg-white rounded-2xl border border-stone-200 shadow-sm p-3.5 mb-4 flex-row items-center"
             >
               {usualItem.image_url ? (
-                <Image source={{ uri: usualItem.image_url }} className="w-14 h-14 rounded-xl mr-3 bg-stone-100" resizeMode="cover" />
+                <Photo uri={usualItem.image_url} width={56} className="w-14 h-14 rounded-xl mr-3 bg-stone-100" />
               ) : (
                 <View className="w-14 h-14 rounded-xl bg-[#FAF6F0] items-center justify-center mr-3">
                   <Ionicons name="restaurant" size={22} color="#A61C14" />
@@ -1082,7 +1090,7 @@ export default function HomeScreen() {
                     style={{ width: 140 }}
                   >
                     {pick.image_url ? (
-                      <Image source={{ uri: pick.image_url }} className="w-full h-24 bg-stone-200" resizeMode="cover" />
+                      <Photo uri={pick.image_url} width={140} className="w-full h-24 bg-stone-200" />
                     ) : (
                       <View className="w-full h-24 bg-[#FAF6F0] items-center justify-center">
                         <Ionicons name="restaurant" size={22} color="#A8A29E" />

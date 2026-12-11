@@ -1,9 +1,10 @@
-import { View, Text, TouchableOpacity, Image, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { EligiblePrizeItem, byName } from '../lib/prizeRedemption';
 
+import Photo from './Photo';
 // Shown when a "pick a free item" prize (see lib/prizeRedemption.ts) has
 // more than one eligible item -- e.g. Free Choice of Pop lists every drink,
 // Free Specialty Fries lists Greek/Philly/etc. A single-match prize (Free
@@ -54,7 +55,7 @@ export default function PrizeItemPicker({
               className="flex-row items-center bg-white border border-stone-200 rounded-xl p-3 mb-2"
             >
               {item.image_url ? (
-                <Image source={{ uri: item.image_url }} className="w-16 h-16 rounded-xl bg-stone-200" resizeMode="cover" />
+                <Photo uri={item.image_url} width={64} className="w-16 h-16 rounded-xl bg-stone-200" />
               ) : (
                 <View className="w-16 h-16 rounded-xl bg-[#FAF6F0] items-center justify-center">
                   <Ionicons name="fast-food-outline" size={22} color="#A8A29E" />

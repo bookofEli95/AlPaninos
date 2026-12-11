@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -10,6 +10,7 @@ import { tabularNums } from '../lib/typography';
 import { useFavourites } from '../hooks/useFavourites';
 import { isSoldOut } from '../lib/soldOut';
 
+import Photo from './Photo';
 const RED = '#A61C14';
 
 type Props = {
@@ -84,7 +85,7 @@ export default function MenuItemGridTile({ item, isSimpleCategory, dealTag }: Pr
       >
         <View>
           {item.image_url ? (
-            <Image source={{ uri: item.image_url }} style={[styles.photo, soldOut && { opacity: 0.45 }]} resizeMode="cover" />
+            <Photo uri={item.image_url} width={Dimensions.get('window').width / 2} style={[styles.photo, soldOut && { opacity: 0.45 }]} />
           ) : (
             <View style={[styles.photo, { alignItems: 'center', justifyContent: 'center' }]}>
               <Ionicons name="restaurant" size={28} color="#A8A29E" />
