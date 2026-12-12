@@ -10,6 +10,36 @@ export const metadata: Metadata = {
 // Generic placeholder copy (the app's, apps/mobile/app/(main)/legal.tsx)
 // -- have an actual lawyer review this before Al Paninos takes real
 // orders and payments from the public.
+// The Welcome Wheel's official rules: the same text as the app's
+// (apps/mobile/lib/wheelRules.ts, shown on the wheel and in its Terms) --
+// keep the two in step. The odds match claim_wheel_prize() in the database.
+const WHEEL_RULES = [
+  {
+    heading: "Sponsor",
+    body: "The Welcome Wheel is a free promotion run by Al Panino's, 525 Richmond St, London, Ontario. Apple Inc. and Google LLC are not sponsors of the Welcome Wheel and are not involved in it in any way.",
+  },
+  {
+    heading: "Who Can Spin",
+    body: "Every Al Panino's account gets one free spin, in the app. Creating an account is free, and no purchase is necessary to spin or to win.",
+  },
+  {
+    heading: "How Prizes Are Chosen",
+    body: "Every spin wins one prize. The prize is chosen at random by our system at the moment you spin, with the odds below. The wedges on the wheel are all the same size, whatever their odds.",
+  },
+  {
+    heading: "Prizes and Odds",
+    body: "A free choice of pop, up to $5 (50%); free fries, up to $8 (20%); free specialty fries -- Greek, Philly, Fries N Gravy, Pulled Pork or Jalapeño Popper (10%); 25% off your next order (10%); a free sandwich from The Mob (5%); 1,000 PaninoPoints (4%); the Grand Prize, a free order up to $150 (1%).",
+  },
+  {
+    heading: "Using Your Prize",
+    body: "PaninoPoints are added to your balance straight away. Every other prize is saved to your account and can be used once, on an order in the app or at alpaninos.com -- choose it at checkout. The Grand Prize takes up to $150 off one order; anything over that is paid as usual.",
+  },
+  {
+    heading: "Other Terms",
+    body: "Prizes have no cash value, can't be exchanged for cash or moved to another account, and end if the account is deleted. Al Panino's may change or end the Welcome Wheel at any time. Void where prohibited by law.",
+  },
+];
+
 const SECTIONS = [
   {
     heading: "Acceptance of Terms",
@@ -31,6 +61,7 @@ const SECTIONS = [
     heading: "Account Responsibility",
     body: "You are responsible for keeping your account information accurate and your login credentials secure.",
   },
+  ...WHEEL_RULES.map((rule) => ({ heading: `Welcome Wheel: ${rule.heading}`, body: rule.body })),
   {
     heading: "Limitation of Liability",
     body: "Al Panino's is not liable for indirect or incidental damages arising from use of the website or app, to the extent permitted by law.",
@@ -46,8 +77,8 @@ export default function TermsPage() {
     <InfoPage
       title="Terms & Legal"
       icon={FileText}
-      updated="November 2026"
-      intro="The terms for ordering from Al Panino's online and in the app: orders, refunds, and your account."
+      updated="December 2026"
+      intro="The terms for ordering from Al Panino's online and in the app: orders, refunds, your account, and the Welcome Wheel's official rules."
       sections={SECTIONS}
     />
   );

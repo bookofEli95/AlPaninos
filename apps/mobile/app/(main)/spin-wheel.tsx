@@ -35,6 +35,8 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 import { WHEEL_SEGMENTS, WHEEL_SEGMENT_ANGLE } from '../../lib/wheelPrizes';
 import { fetchPrizeShowcaseImage } from '../../lib/prizeRedemption';
 import ConfettiBurst from '../../components/ConfettiBurst';
+import WheelRulesSheet from '../../components/WheelRulesSheet';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Photo from '../../components/Photo';
 const SCREEN = Dimensions.get('window');
@@ -633,6 +635,9 @@ export default function SpinWheelScreen() {
   const queryClient = useQueryClient();
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<PrizeResult | null>(null);
+  // The official rules (WheelRulesSheet), from the link at the bottom.
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [prizeImageUrl, setPrizeImageUrl] = useState<string | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
@@ -1323,6 +1328,26 @@ export default function SpinWheelScreen() {
       )}
       </Animated.View>
 
+      {/* No purchase necessary, and the official rules -- app stores require
+          a prize promotion's rules in the app. Pinned to the bottom, so it
+          never moves the wheel or the Spin button. */}
+      {!result && (
+        <View pointerEvents="box-none" style={[styles.rulesBar, { bottom: insets.bottom + 10 }]}>
+          <Text style={styles.rulesText}>
+            No purchase necessary ·{' '}
+            <Text
+              onPress={() => setRulesOpen(true)}
+              style={styles.rulesLink}
+              accessibilityRole="link"
+              suppressHighlighting
+            >
+              Official rules
+            </Text>
+          </Text>
+        </View>
+      )}
+      <WheelRulesSheet visible={rulesOpen} onClose={() => setRulesOpen(false)} />
+
       {/* The Grand Prize's white flash */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFBE6' }, flashStyle]} />
 
@@ -1437,6 +1462,23 @@ export default function SpinWheelScreen() {
 }
 
 const styles = StyleSheet.create({
+  // "No purchase necessary · Official rules", pinned to the bottom.
+  rulesBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  rulesText: {
+    color: 'rgba(255,244,214,0.75)',
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+  },
+  rulesLink: {
+    color: '#FFE58A',
+    fontFamily: 'Inter_700Bold',
+    textDecorationLine: 'underline',
+  },
   beams: {
     position: 'absolute',
     width: BEAMS_SIZE,

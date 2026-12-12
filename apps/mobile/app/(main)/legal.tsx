@@ -1,4 +1,5 @@
 import InfoPage from '../../components/InfoPage';
+import { WHEEL_RULES } from '../../lib/wheelRules';
 
 // Generic placeholder copy -- have an actual lawyer review this before
 // Al Paninos takes real orders/payments from the public.
@@ -23,6 +24,9 @@ const SECTIONS = [
     heading: 'Account Responsibility',
     body: 'You are responsible for keeping your account information accurate and your login credentials secure.',
   },
+  // The Welcome Wheel's official rules (lib/wheelRules.ts), also shown from
+  // the wheel itself.
+  ...WHEEL_RULES.map((rule) => ({ heading: `Welcome Wheel: ${rule.heading}`, body: rule.body })),
   {
     heading: 'Limitation of Liability',
     body: "Al Panino's is not liable for indirect or incidental damages arising from use of this app, to the extent permitted by law.",
@@ -38,7 +42,7 @@ export default function LegalScreen() {
     <InfoPage
       title="Terms & Legal"
       icon="document-text"
-      intro="The terms for ordering from Al Panino's in this app -- orders, refunds, and your account."
+      intro="The terms for ordering from Al Panino's in this app -- orders, refunds, your account, and the Welcome Wheel's official rules."
       sections={SECTIONS}
     />
   );
