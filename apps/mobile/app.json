@@ -38,6 +38,14 @@
           "imageWidth": 256
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true
+          }
+        }
+      ],
       "expo-status-bar",
       "expo-secure-store",
       [
