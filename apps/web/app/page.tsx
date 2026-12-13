@@ -16,6 +16,7 @@ import { restaurantJsonLd } from "@/lib/seo";
 import { dealCategory, dealTerms, dealValue, getDeals, type Deal } from "@/lib/deals";
 import { weekSummary } from "@/lib/hours";
 import { REWARD_TIERS } from "@/lib/ordering/points";
+import { photoSrc } from "@/lib/photos";
 
 // Rebuilt at most every 5 minutes, so menu, price and deal changes show up
 // on their own. (Open/closed is worked out live in the browser.)
@@ -145,7 +146,7 @@ export default async function HomePage() {
             <SectionHeading eyebrow="Our menu" title="What are you craving?" action={{ href: menuHref(), label: "View full menu" }} />
             <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-6">
               {sections.map(({ category, items }, index) => {
-                const photo = category.image_url ?? items.find((i) => i.image_url)?.image_url;
+                const photo = photoSrc(category.image_url ?? items.find((i) => i.image_url)?.image_url);
                 return (
                   <Link key={category.id} href={`/menu${store ? `?store=${store.id}` : ""}#${category.id}`} prefetch className="group block">
                     <div className="relative aspect-square overflow-hidden rounded-xl bg-cream-deep">
