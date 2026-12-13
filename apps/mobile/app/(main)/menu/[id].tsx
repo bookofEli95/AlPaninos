@@ -20,6 +20,8 @@ import { useFavourites } from '../../../hooks/useFavourites';
 
 import Photo from '../../../components/Photo';
 import { categoryPhoto } from '../../../lib/images';
+import { DietaryFilterChip } from '../../../components/DietaryTags';
+import { BADGE_TAGS, BadgeTag, DIETARY_DISCLAIMER, DIETARY_LABELS, matchesFilters } from '../../../lib/dietary';
 export default function MenuScreen() {
   const { id: locationId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -72,6 +74,9 @@ export default function MenuScreen() {
   });
 
   const [searchQuery, setSearchQuery] = useState('');
+  // Vegetarian / Gluten-free / Spicy: only items with every one chosen.
+  const [filters, setFilters] = useState<BadgeTag[]>([]);
+  const toggleFilter = (tag: BadgeTag) => setFilters((f) => (f.includes(tag) ? f.filter((t) => t !== tag) : [...f, tag]));
 
   const { data: menuData, isLoading, error: menuError, refetch: refetchMenu, isRefetching } = useQuery({
     queryKey: ['menu', locationId],
@@ -146,6 +151,16 @@ export default function MenuScreen() {
     }
     return rows;
   }, [menuData]);
+
+  // How many items each filter has (a filter with none isn't offered --
+  // nothing shows until the menu's items are tagged).
+  const filterCounts = useMemo(() => {
+    const items = (menuData?.items || []).filter((i: any) => isDropOrderable(i));
+    return Object.fromEntries(
+      BADGE_TAGS.map((t) => [t, items.filter((i: any) => (i.dietary_tags || []).includes(t)).length])
+    ) as Record<BadgeTag, number>;
+  }, [menuData]);
+  const filtersOffered = BADGE_TAGS.filter((t) => filterCounts[t] > 0);
 
   // A deal right on the category it's for ("25% OFF" on The Mob) -- seen
   // where the food is picked, not only on the Deals tab (lib/categoryDeals).
@@ -241,12 +256,16 @@ export default function MenuScreen() {
     );
   }
 
-  const isSearching = searchQuery.trim().length > 0;
+  const isSearching = searchQuery.trim().length > 0 || filters.length > 0;
   const searchResults = isSearching
     ? (menuData?.items?.filter(item =>
-        item.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) && isDropOrderable(item as any)
+        item.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) &&
+        isDropOrderable(item as any) &&
+        matchesFilters((item as any).dietary_tags, filters)
       ) || [])
     : [];
+  // "vegetarian and gluten-free", for when nothing matches.
+  const filterWords = filters.map((t) => DIETARY_LABELS[t].toLowerCase()).join(' and ');
 
   return (
     <View className="flex-1 bg-[#FAF6F0] pt-12">
@@ -373,6 +392,32 @@ export default function MenuScreen() {
         />
       </View>
 
+      {/* Filters: Vegetarian, Gluten-free, Spicy */}
+      {filtersOffered.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="flex-grow-0 mb-3"
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {filtersOffered.map((tag) => (
+            <DietaryFilterChip
+              key={tag}
+              tag={tag}
+              on={filters.includes(tag)}
+              count={filterCounts[tag]}
+              onPress={() => toggleFilter(tag)}
+            />
+          ))}
+          {filters.length > 0 && (
+            <TouchableOpacity onPress={() => setFilters([])} hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}>
+              <Text className="text-[#A61C14] font-inter-bold text-[13px] underline">Clear</Text>
+            </TouchableOpacity>
+          )}
+        </ScrollView>
+      )}
+
       {isSearching ? (
         <FlatList
           data={searchResults}
@@ -394,9 +439,16 @@ export default function MenuScreen() {
               />
             );
           }}
+          ListHeaderComponent={
+            filters.length > 0 ? (
+              <Text className="text-xs text-[#78716C] leading-4 px-2 mb-1">{DIETARY_DISCLAIMER}</Text>
+            ) : null
+          }
           ListEmptyComponent={
-            <Text className="text-center text-[#78716C] mt-10 text-sm w-full font-inter-medium">
-              No items match "{searchQuery.trim()}".
+            <Text className="text-center text-[#78716C] mt-10 text-sm w-full font-inter-medium px-6">
+              {searchQuery.trim()
+                ? `No ${filterWords ? `${filterWords} ` : ''}items match "${searchQuery.trim()}".`
+                : `No items are ${filterWords}.`}
             </Text>
           }
         />

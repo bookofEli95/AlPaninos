@@ -5,8 +5,18 @@ import { Search, X } from "lucide-react";
 import OrderableCard from "./ordering/orderable-card";
 import OrderPanel from "./ordering/order-panel";
 import { isQuickAdd } from "@/lib/ordering/quick-add";
+import { BADGE_TAGS, DIETARY_LABELS, matchesFilters, type BadgeTag } from "@/lib/dietary";
+import { DietaryDisclaimer, DietaryFilterButton } from "./dietary";
 
-type Item = { id: string; name: string; description: string | null; base_price: number; image_url: string | null; location_id: string };
+type Item = {
+  id: string;
+  name: string;
+  description: string | null;
+  base_price: number;
+  image_url: string | null;
+  location_id: string;
+  dietary_tags?: string[] | null;
+};
 type Section = { category: { id: string; name: string }; items: Item[] };
 
 // The menu as a website shows it: a category bar across the full width that
@@ -16,21 +26,38 @@ type Section = { category: { id: string; name: string }; items: Item[] };
 export default function MenuBrowser({ sections, storeName, mode }: { sections: Section[]; storeName: string; mode: "pickup" | "delivery" }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(sections[0]?.category.id ?? "");
+  // Vegetarian / Gluten-free / Spicy: only items with every one chosen.
+  const [filters, setFilters] = useState<BadgeTag[]>([]);
+  const toggleFilter = (tag: BadgeTag) => setFilters((f) => (f.includes(tag) ? f.filter((t) => t !== tag) : [...f, tag]));
+
+  // How many items each filter has (a filter with none isn't offered --
+  // nothing shows until the menu's items are tagged).
+  const counts = useMemo(() => {
+    const all = sections.flatMap((s) => s.items);
+    return Object.fromEntries(BADGE_TAGS.map((t) => [t, all.filter((i) => (i.dietary_tags || []).includes(t)).length])) as Record<BadgeTag, number>;
+  }, [sections]);
 
   const q = query.trim().toLowerCase();
+  const filtering = q.length > 0 || filters.length > 0;
   const shown = useMemo(
     () =>
-      q
+      filtering
         ? sections
             .map((s) => ({
               ...s,
-              items: s.items.filter((i) => i.name.toLowerCase().includes(q) || (i.description ?? "").toLowerCase().includes(q)),
+              items: s.items.filter(
+                (i) =>
+                  (!q || i.name.toLowerCase().includes(q) || (i.description ?? "").toLowerCase().includes(q)) &&
+                  matchesFilters(i.dietary_tags, filters)
+              ),
             }))
             .filter((s) => s.items.length > 0)
         : sections,
-    [sections, q]
+    [sections, q, filters, filtering]
   );
   const resultCount = shown.reduce((n, s) => n + s.items.length, 0);
+  // "vegetarian, gluten-free", for the count line.
+  const filterWords = filters.map((t) => DIETARY_LABELS[t].toLowerCase()).join(", ");
 
   // Arriving with #<section> (the home page's "What are you craving?" tiles,
   // a deal): straight to that section once the menu is on screen -- if it
@@ -132,9 +159,30 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
             />
           </label>
 
-          {q && (
+          {/* Filters: Vegetarian, Gluten-free, Spicy */}
+          {BADGE_TAGS.some((t) => counts[t] > 0) && (
+            <div className="mt-4 md:mt-6">
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter the menu">
+                {BADGE_TAGS.filter((t) => counts[t] > 0).map((tag) => (
+                  <DietaryFilterButton key={tag} tag={tag} on={filters.includes(tag)} count={counts[tag]} onToggle={() => toggleFilter(tag)} />
+                ))}
+                {filters.length > 0 && (
+                  <button type="button" onClick={() => setFilters([])} className="px-1.5 text-[13px] font-bold text-brand underline underline-offset-2 hover:text-brand-dark">
+                    Clear filters
+                  </button>
+                )}
+              </div>
+              {filters.length > 0 && <DietaryDisclaimer className="mt-3 max-w-3xl" />}
+            </div>
+          )}
+
+          {filtering && (
             <p className="mt-6 text-sm font-semibold text-stone-500" aria-live="polite">
-              {resultCount === 0 ? `Nothing matches "${query.trim()}".` : `${resultCount} ${resultCount === 1 ? "match" : "matches"} for "${query.trim()}"`}
+              {resultCount === 0
+                ? q
+                  ? `Nothing ${filterWords ? `${filterWords} ` : ""}matches "${query.trim()}".`
+                  : `No items are ${filters.map((t) => DIETARY_LABELS[t].toLowerCase()).join(" and ")}.`
+                : `${resultCount} ${filterWords ? `${filterWords} ` : ""}${resultCount === 1 ? (q ? "match" : "item") : q ? "matches" : "items"}${q ? ` for "${query.trim()}"` : ""}`}
             </p>
           )}
 

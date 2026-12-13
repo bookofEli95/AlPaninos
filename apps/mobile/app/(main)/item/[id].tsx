@@ -15,6 +15,7 @@ import { CATERING_RULES_SUMMARY, servesLabel } from '../../../lib/catering';
 import { optionsConflict } from '../../../lib/modifierConflicts';
 import { useFavourites } from '../../../hooks/useFavourites';
 import { DIETARY_DISCLAIMER } from '../../../lib/dietary';
+import { kitchenNoteSuggestions, takesKitchenNotes } from '../../../lib/kitchenNotes';
 import { dropLabel, dropState } from '../../../lib/drops';
 import { shadowSm } from '../../../lib/shadows';
 import { tabularNums } from '../../../lib/typography';
@@ -22,13 +23,6 @@ import { isSoldOut } from '../../../lib/soldOut';
 
 import Photo from '../../../components/Photo';
 import { itemPhoto } from '../../../lib/images';
-const QUICK_INSTRUCTIONS = [
-  'Cut in half',
-  'Sauce on the side',
-  'Extra crispy / well pressed',
-  'No napkins needed',
-  'Wrap separately',
-];
 
 export default function ItemDetailScreen() {
   const {
@@ -560,6 +554,14 @@ export default function ItemDetailScreen() {
           {data.description && (
             <Text className="text-stone-600 mt-2 text-sm leading-5">{data.description}</Text>
           )}
+          {/* Vegetarian / Gluten-free / Spicy / Contains Nuts, and the
+              allergy note */}
+          {(data.dietary_tags?.length ?? 0) > 0 && (
+            <View className="mt-2">
+              <DietaryTags tags={data.dietary_tags} />
+              <Text className="text-xs text-[#78716C] leading-4 mt-1">{DIETARY_DISCLAIMER}</Text>
+            </View>
+          )}
           <Text className="text-2xl font-inter-bold mt-2.5 text-[#A61C14]">
             ${data.base_price.toFixed(2)}
             {perPerson && <Text className="text-base text-[#78716C]"> / person</Text>}
@@ -784,7 +786,7 @@ export default function ItemDetailScreen() {
           );
         })}
 
-        {data.menu_categories?.name !== 'Drinks' && (
+        {takesKitchenNotes(data.menu_categories?.name) && (
           <View className="mt-6 border-t border-stone-200/80 pt-4">
             <Text className="text-base font-inter-bold text-[#1C1917] mb-1">Special Kitchen Notes</Text>
             <Text className="text-stone-500 text-[13px] mb-3">
@@ -792,7 +794,11 @@ export default function ItemDetailScreen() {
             </Text>
 
             <View className="flex-row flex-wrap gap-1.5 mb-2.5">
-              {QUICK_INSTRUCTIONS.map((preset) => {
+              {kitchenNoteSuggestions(
+                data,
+                data.menu_categories?.name,
+                (data.modifier_groups || []).flatMap((g: any) => (g.modifier_options || []).map((o: any) => o.name))
+              ).map((preset) => {
                 const isActive = specialInstructions.includes(preset);
                 return (
                   <TouchableOpacity

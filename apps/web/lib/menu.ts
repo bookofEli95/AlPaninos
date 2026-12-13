@@ -41,6 +41,8 @@ export type MenuItem = {
   drop_ends_at?: string | null;
   // Sold out today (staff page) until then.
   sold_out_until?: string | null;
+  // Vegetarian / gluten-free / spicy / nuts / pork (lib/dietary.ts).
+  dietary_tags?: string[] | null;
 };
 
 export type PopularItem = Pick<MenuItem, "id" | "name" | "base_price" | "image_url" | "location_id"> & {

@@ -26,6 +26,8 @@ import {
 import { CATERING_RULES_SUMMARY, servesLabel } from "@/lib/ordering/catering";
 import { money, tidyDescription } from "@/lib/format";
 import { isSoldOut } from "@/lib/sold-out";
+import { kitchenNoteSuggestions, takesKitchenNotes } from "@/lib/ordering/kitchen-notes";
+import { DietaryChips, DietaryDisclaimer } from "@/components/dietary";
 
 type Item = {
   id: string;
@@ -38,6 +40,8 @@ type Item = {
   is_available: boolean | null;
   is_catering: boolean | null;
   per_person?: boolean | null;
+  // Vegetarian / gluten-free / spicy / nuts / pork (lib/dietary.ts).
+  dietary_tags?: string[] | null;
   serves_min: number | null;
   serves_max: number | null;
   drop_starts_at: string | null;
@@ -46,8 +50,6 @@ type Item = {
   menu_categories: { name: string } | null;
   locations: { name: string } | null;
 };
-
-const QUICK_NOTES = ["Cut in half", "Sauce on the side", "Extra crispy / well pressed", "Wrap separately"];
 
 // One menu item's options, as the app's item screen (lib/ordering/choices),
 // kitchen notes, and the price as it changes.
@@ -148,6 +150,19 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
 
   const unitPrice = useMemo(() => (item ? priceWithChoices(item.base_price, visibleGroups, selections) : 0), [item, visibleGroups, selections]);
   const perPerson = !!item?.per_person;
+  // The kitchen-note suggestions for what this item is (not "Cut in half"
+  // on fries), minus any it offers as a choice.
+  const quickNotes = useMemo(
+    () =>
+      item
+        ? kitchenNoteSuggestions(
+            item,
+            item.menu_categories?.name,
+            groups.flatMap((g) => g.options.map((o) => o.name))
+          )
+        : [],
+    [item, groups]
+  );
 
   const otherStore = !!item && !editing && !!current.storeId && current.storeId !== item.location_id && current.lines.length > 0;
 
@@ -240,6 +255,12 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
                   )}
                   <h2 className="mt-1.5 pr-10 font-display text-[1.75rem] font-extrabold leading-tight tracking-tight text-ink sm:text-[2rem] lg:pr-0">{item.name}</h2>
                   {item.description && <p className="mt-2.5 text-[15px] leading-6 text-stone-600">{tidyDescription(item.description)}</p>}
+                  {(item.dietary_tags?.length ?? 0) > 0 && (
+                    <div className="mt-3.5">
+                      <DietaryChips tags={item.dietary_tags} />
+                      <DietaryDisclaimer className="mt-2" />
+                    </div>
+                  )}
                   <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <span className="text-2xl font-extrabold tabular-nums text-ink">
                       {money(item.base_price)}
@@ -276,13 +297,13 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
               <div className="border-t border-stone-200 lg:overflow-y-auto lg:border-t-0">
                 <ChoiceGroups groups={visibleGroups} selections={selections} showErrors={showErrors} onToggle={toggle} onCount={changeCount} insetFirst perPerson={perPerson} />
 
-                {item.menu_categories?.name !== "Drinks" && (
+                {takesKitchenNotes(item.menu_categories?.name) && (
                   <div className="px-5 py-5 sm:px-7">
                     <label htmlFor="kitchen-notes" className="text-[17px] font-extrabold text-ink">
                       Notes for the kitchen
                     </label>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {QUICK_NOTES.map((text) => {
+                      {quickNotes.map((text) => {
                         const on = notes.includes(text);
                         return (
                           <button

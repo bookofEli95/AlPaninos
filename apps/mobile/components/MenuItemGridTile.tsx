@@ -12,6 +12,7 @@ import { isSoldOut } from '../lib/soldOut';
 
 import Photo from './Photo';
 import { itemPhoto } from '../lib/images';
+import { DietaryBadges } from './DietaryTags';
 const RED = '#A61C14';
 
 type Props = {
@@ -28,6 +29,8 @@ type Props = {
     serves_max?: number | null;
     // Sold out today (the website's store screen) until then.
     sold_out_until?: string | null;
+    // Vegetarian / gluten-free / spicy badges on the photo (lib/dietary.ts).
+    dietary_tags?: string[] | null;
   } & DropFields;
   // Extras/Drinks have no modifiers to configure -- tapping adds/adjusts a
   // quantity right on the tile instead of opening the item detail screen.
@@ -96,6 +99,14 @@ export default function MenuItemGridTile({ item, isSimpleCategory, dealTag }: Pr
           {soldOut && (
             <View style={styles.soldOut}>
               <Text style={styles.soldOutText}>SOLD OUT TODAY</Text>
+            </View>
+          )}
+
+          {/* Vegetarian / gluten-free / spicy, bottom left (the + is
+              bottom right). */}
+          {!soldOut && (
+            <View pointerEvents="none" style={styles.dietary}>
+              <DietaryBadges tags={item.dietary_tags} />
             </View>
           )}
 
@@ -228,6 +239,11 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     padding: 12,
+  },
+  dietary: {
+    position: 'absolute',
+    left: 8,
+    bottom: 8,
   },
   dealTag: {
     position: 'absolute',

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import FoodPhoto from "./food-photo";
 import { money, tidyDescription } from "@/lib/format";
+import { DietaryBadges } from "./dietary";
 
 // A menu item as a website product card: a wide photo, the name, a short
 // description, and the price with an "Add to Order" button along the
@@ -15,7 +16,16 @@ export default function ItemCard({
   cta,
   soldOut = false,
 }: {
-  item: { id: string; name: string; description?: string | null; base_price: number; image_url: string | null; sold_out_until?: string | null };
+  item: {
+    id: string;
+    name: string;
+    description?: string | null;
+    base_price: number;
+    image_url: string | null;
+    sold_out_until?: string | null;
+    // Vegetarian / gluten-free / spicy badges on the photo (lib/dietary.ts).
+    dietary_tags?: string[] | null;
+  };
   idBase: string;
   badge?: string | null;
   priority?: boolean;
@@ -45,6 +55,7 @@ export default function ItemCard({
         {soldOut && (
           <span className="absolute inset-x-0 bottom-0 bg-ink/80 py-1.5 text-center text-[12px] font-extrabold uppercase tracking-[0.12em] text-white">Sold out today</span>
         )}
+        {!soldOut && <DietaryBadges tags={item.dietary_tags} className="absolute bottom-2.5 left-2.5" />}
         {!!badge && !soldOut && (
           <span className="absolute left-0 top-3 rounded-r-md bg-gold px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-wine">
             {badge}
