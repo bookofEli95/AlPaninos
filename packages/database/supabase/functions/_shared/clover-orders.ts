@@ -171,7 +171,6 @@ export function cloverCart(order: any, taxId: string, typeId: string | null, pai
     `${customer}${order.customer_phone ? ` - ${order.customer_phone}` : ''}`,
     payLine(order, paidOnline),
     order.order_type === 'delivery' && order.delivery_address ? `Deliver to: ${order.delivery_address}` : '',
-    order.is_catering ? 'CATERING: call the customer to confirm before you start.' : '',
     order.catering_company ? `Company: ${order.catering_company}${order.po_number ? ` - PO ${order.po_number}` : ''}` : '',
     order.catering_notes ? String(order.catering_notes) : '',
     order.invoice_email ? `Invoice to: ${order.invoice_email}` : '',
@@ -214,6 +213,11 @@ export async function createCloverOrder(store: CloverStore, order: any, { paidOn
     await deleteCloverOrder(store, id).catch(() => {});
     throw new Error(`Clover total ${total} isn't the website's ${cents(order.total_amount)}`);
   }
+  // Open, so it shows in the Orders app on the store's Clover devices (an
+  // order made through Clover's API without a state shows only on Clover's
+  // web dashboard) -- where staff find it, print it again, and take
+  // payment on it. Not worth stopping the order for.
+  await clover(store, 'POST', `/orders/${id}`, { state: 'open' }).catch((e) => console.error('Clover order state:', e));
   return { id, total };
 }
 
@@ -297,7 +301,9 @@ export async function sendToClover(orderId: string, { print = true }: { print?: 
   if (order.payment_status === 'paid') {
     result.push(`payment ${await recordOnlinePayment(store, id, order).catch((e) => (console.error('Clover payment record:', e), 'not recorded'))}`);
   }
-  if (print && store.print && !order.is_catering) {
+  // Catering prints as soon as it's booked too; the ticket says the day
+  // and time it's wanted.
+  if (print && store.print) {
     result.push(await printCloverOrder(store, id).then(() => 'printed', (e) => (console.error('Clover print:', e), 'not printed')));
   }
   return result.join(', ');

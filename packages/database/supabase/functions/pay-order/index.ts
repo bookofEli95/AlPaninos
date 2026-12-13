@@ -233,7 +233,7 @@ async function chargeOnCloverOrder(privateToken: string, input: ChargeInput): Pr
       console.error('Clover took the payment request but the order is not paid:', res.status, JSON.stringify(res.body?.status ?? null));
       return { outcome: 'unknown' };
     }
-    if (store.print && !order.is_catering) await printCloverOrder(store, cloverId).catch((e) => console.error('Clover print:', e));
+    if (store.print) await printCloverOrder(store, cloverId).catch((e) => console.error('Clover print:', e));
     return {
       outcome: 'approved',
       ref: String(onRegister?.ref ?? res.body?.charge ?? res.body?.id ?? cloverId),
