@@ -25,8 +25,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // and the guest -> account upgrade keep the same user id, so they keep it.
     if (previousUserId !== nextUserId) {
       usePromoStore.getState().setAppliedPromo(null);
-      // Someone new (or signed out): they start on Home, with the first tab
-      // back to "Home" until they pick Pickup or Delivery.
+      // Someone new (or signed out): they start on Home, with no order
+      // started yet.
       useNavStore.getState().setOrderStarted(false);
       // ...and at their nearest store, not whichever was used last.
       useLocationStore.getState().resetSessionPick();

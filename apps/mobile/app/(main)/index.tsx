@@ -578,7 +578,7 @@ export default function HomeScreen() {
   const goToMenu = async (storeId: string) => {
     const store = locations?.find((l: any) => l.id === storeId);
     if (!(await switchStore(storeId, store?.name))) return;
-    // Pickup / Delivery picked: the first tab is "Menu" from here on.
+    // Pickup / Delivery picked: an order's started (store/navStore.ts).
     useNavStore.getState().setOrderStarted(true);
     router.replace(`/(main)/menu/${storeId}`);
   };

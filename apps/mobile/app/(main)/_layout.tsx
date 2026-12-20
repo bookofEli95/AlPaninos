@@ -8,14 +8,13 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { Tabs, usePathname, useRouter, useSegments } from 'expo-router';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocationStore } from '../../store/locationStore';
 import { useLocations } from '../../hooks/useLocations';
 import { takesOnlineOrders } from '../../lib/launch';
 import { useCartStore } from '../../store/cartStore';
-import { useNavStore } from '../../store/navStore';
 import { tabularNums } from '../../lib/typography';
 import { useCartTotals } from '../../hooks/useCartTotals';
 import { useTabBadges } from '../../hooks/useTabBadges';
@@ -64,11 +63,10 @@ function PulsingDot() {
 export default function MainLayout() {
   const router = useRouter();
   const segments = useSegments();
-  const pathname = usePathname();
   const { locationId, isLoaded, loadSavedLocation } = useLocationStore();
-  const orderStarted = useNavStore((state) => state.orderStarted);
-  const showMenuTab = orderStarted && !!locationId;
-  const onHome = pathname === '/';
+  // A category or an item is part of the menu: the Menu tab stays lit there
+  // (those screens aren't tabs of their own, so otherwise no tab would be).
+  const inMenu = segments.includes('menu-category' as any) || segments.includes('item' as any);
   const items = useCartStore((state) => state.items);
   // A fixed tab bar height ignores the phone's bottom safe area (the iPhone
   // home indicator, Android's navigation bar) -- the labels end up squeezed
@@ -165,22 +163,28 @@ export default function MainLayout() {
           headerShown: false,
         }}
       >
-        {/* "Home" (back to the Home screen) until the customer picks Pickup
-            or Delivery, then "Menu" for the rest of the session. Home itself
-            is a hidden route, so while it's showing this tab is drawn as the
-            current one. */}
+        {/* Home and Menu are both there from the moment the app opens. */}
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Home',
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color} />
+            ),
+          }}
+        />
+        {/* The current store's menu. Before the store list has loaded (a
+            first open with no connection), the menu screen sends them to
+            their saved store, or Home if there isn't one yet. */}
         <Tabs.Screen
           name="menu/[id]"
           options={{
-            title: showMenuTab ? 'Menu' : 'Home',
-            tabBarIcon: ({ color, focused }) =>
-              showMenuTab ? (
-                <Ionicons name={focused ? 'restaurant' : 'restaurant-outline'} size={22} color={color} />
-              ) : (
-                <Ionicons name={focused || onHome ? 'home' : 'home-outline'} size={22} color={color} />
-              ),
-            tabBarInactiveTintColor: !showMenuTab && onHome ? '#A61C14' : '#78716C',
-            href: showMenuTab ? { pathname: '/(main)/menu/[id]', params: { id: locationId } } : '/(main)',
+            title: 'Menu',
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused || inMenu ? 'restaurant' : 'restaurant-outline'} size={22} color={color} />
+            ),
+            tabBarInactiveTintColor: inMenu ? '#A61C14' : '#78716C',
+            href: { pathname: '/(main)/menu/[id]', params: { id: locationId ?? 'current' } },
           }}
         />
         <Tabs.Screen
@@ -227,7 +231,6 @@ export default function MainLayout() {
         />
 
         {/* Hidden routes */}
-        <Tabs.Screen name="index" options={{ href: null }} />
         <Tabs.Screen
           name="spin-wheel"
           options={{

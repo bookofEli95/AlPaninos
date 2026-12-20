@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from 'react';
-import { View, Text, TouchableOpacity, FlatList } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, FlatList, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +20,8 @@ import { useUsedPromoCodes } from '../../hooks/useUsedPromoCodes';
 import { bestCategoryDeal, dealTagLabel } from '../../lib/categoryDeals';
 import { appliedPromoFromRow } from '../../lib/promoEligibility';
 import * as Haptics from 'expo-haptics';
+import { DietaryFilterChip } from '../../components/DietaryTags';
+import { BADGE_TAGS, BadgeTag, DIETARY_DISCLAIMER, DIETARY_LABELS, matchesFilters } from '../../lib/dietary';
 
 export default function MenuCategoryScreen() {
   const { categoryId, categoryName, locationId } = useLocalSearchParams<{
@@ -65,6 +67,31 @@ export default function MenuCategoryScreen() {
     enabled: !!categoryId,
   });
   const isSecret = !!category?.is_secret;
+
+  // Vegetarian / Gluten-free / Spicy within this category (the same buttons
+  // as on the Menu). Only the ones that narrow it down are offered: none in
+  // a category with no tagged items, and no "Vegetarian" where everything
+  // already is (Desserts) -- the badges on the photos say so.
+  // Kept per category: this screen is reused for every category, and a
+  // filter picked in The Mob mustn't carry over to Sides.
+  const [picked, setPicked] = useState<{ categoryId?: string; tags: BadgeTag[] }>({ tags: [] });
+  const filterCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        BADGE_TAGS.map((t) => [t, (items || []).filter((i: any) => (i.dietary_tags || []).includes(t)).length])
+      ) as Record<BadgeTag, number>,
+    [items]
+  );
+  const filtersOffered = isSimpleCategory
+    ? []
+    : BADGE_TAGS.filter((t) => filterCounts[t] > 0 && filterCounts[t] < (items?.length ?? 0));
+  // Only filters that have a button showing ever apply.
+  const filters = picked.categoryId === categoryId ? picked.tags.filter((t) => filtersOffered.includes(t)) : [];
+  const setFilters = (tags: BadgeTag[]) => setPicked({ categoryId, tags });
+  const toggleFilter = (tag: BadgeTag) =>
+    setFilters(filters.includes(tag) ? filters.filter((t) => t !== tag) : [...filters, tag]);
+  const shownItems = filters.length ? (items || []).filter((i: any) => matchesFilters(i.dietary_tags, filters)) : items;
+  const filterWords = filters.map((t) => DIETARY_LABELS[t].toLowerCase()).join(' and ');
   const { data: favourites } = useFanFavourites(isSecret ? locationId : null);
   const hasFavourites = isSecret && !!favourites?.length;
 
@@ -238,6 +265,30 @@ export default function MenuCategoryScreen() {
         </View>
       )}
 
+      {filtersOffered.length > 0 && !isLoading && !error && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="flex-grow-0 mb-2"
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}
+        >
+          {filtersOffered.map((tag) => (
+            <DietaryFilterChip
+              key={tag}
+              tag={tag}
+              on={filters.includes(tag)}
+              count={filterCounts[tag]}
+              onPress={() => toggleFilter(tag)}
+            />
+          ))}
+          {filters.length > 0 && (
+            <TouchableOpacity onPress={() => setFilters([])} hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}>
+              <Text className="text-[#A61C14] font-inter-bold text-[13px] underline">Clear</Text>
+            </TouchableOpacity>
+          )}
+        </ScrollView>
+      )}
+
       {isLoading ? (
         <View className="flex-row flex-wrap px-2">
           {[1, 2, 3, 4].map((i) => (
@@ -260,7 +311,7 @@ export default function MenuCategoryScreen() {
         </View>
       ) : (
         <FlatList
-          data={items}
+          data={shownItems}
           numColumns={2}
           keyExtractor={(item) => item.id}
           className="flex-1 px-2"
@@ -270,14 +321,20 @@ export default function MenuCategoryScreen() {
             <MenuItemGridTile item={item} isSimpleCategory={isSimpleCategory} dealTag={categoryDealTag} />
           )}
           ListHeaderComponent={
-            plannerPackages.length > 0 ? (
+            filters.length > 0 ? (
+              <Text className="text-xs text-[#78716C] leading-4 px-2 mb-1">{DIETARY_DISCLAIMER}</Text>
+            ) : plannerPackages.length > 0 ? (
               <CateringPlanner packages={plannerPackages} />
             ) : hasFavourites && locationId ? (
               <FanFavourites locationId={locationId} />
             ) : null
           }
           ListEmptyComponent={
-            hasFavourites ? null : (
+            filters.length > 0 ? (
+              <Text className="text-center text-stone-500 mt-10 text-sm font-inter-medium w-full px-6">
+                {`Nothing in ${categoryName ?? 'this category'} is ${filterWords}.`}
+              </Text>
+            ) : hasFavourites ? null : (
               <Text className="text-center text-stone-500 mt-10 text-sm font-inter-medium w-full">No items in this category.</Text>
             )
           }

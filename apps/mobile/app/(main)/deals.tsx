@@ -77,8 +77,8 @@ export default function DealsScreen() {
     if (picker && items.some((i) => i.promoCode === picker.promo.code)) setPicker(null);
   }, [picker, items]);
 
-  // Back to the Menu once an order's started; until then, back to Home --
-  // the same rule as the first tab (store/navStore.ts).
+  // Back to the Menu once an order's started; until then, back to Home
+  // (store/navStore.ts).
   const orderStarted = useNavStore((state) => state.orderStarted);
   const backToMenu = orderStarted && !!locationId;
   const goBack = useCallback(() => {

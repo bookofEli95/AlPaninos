@@ -11,6 +11,7 @@ import { useCartStore } from '../../../store/cartStore';
 import { useAuthStore } from '../../../store/authStore';
 import { useNavStore } from '../../../store/navStore';
 import { useLocationStore } from '../../../store/locationStore';
+import { useLocations } from '../../../hooks/useLocations';
 import SkeletonBox from '../../../components/Skeleton';
 import OrderTypeSheet from '../../../components/OrderTypeSheet';
 import MenuItemGridTile from '../../../components/MenuItemGridTile';
@@ -32,10 +33,14 @@ export default function MenuScreen() {
   const hasStore = !!locationId && /^[0-9a-f-]{36}$/i.test(locationId);
   const savedLocationId = useLocationStore((state) => state.locationId);
   const locationLoaded = useLocationStore((state) => state.isLoaded);
+  // On a first open the store is picked as soon as the store list arrives
+  // ((main)/_layout.tsx): the Menu tab tapped before then waits for it.
+  const { isLoading: storesLoading } = useLocations();
   useEffect(() => {
     if (hasStore || !locationLoaded) return;
+    if (!savedLocationId && storesLoading) return;
     router.replace(savedLocationId ? `/(main)/menu/${savedLocationId}` : '/(main)');
-  }, [hasStore, locationLoaded, savedLocationId, router]);
+  }, [hasStore, locationLoaded, savedLocationId, storesLoading, router]);
 
   const [orderTypeModalVisible, setOrderTypeModalVisible] = useState(false);
   // Just these two -- the whole store would re-render the menu on every
@@ -45,7 +50,7 @@ export default function MenuScreen() {
   const session = useAuthStore(state => state.session);
 
   // Reaching the menu -- however they got here -- means an order's
-  // started, so the first tab becomes "Menu" (see store/navStore.ts).
+  // started (see store/navStore.ts).
   const setOrderStarted = useNavStore(state => state.setOrderStarted);
   useFocusEffect(
     useCallback(() => {

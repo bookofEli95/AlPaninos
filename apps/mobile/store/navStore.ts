@@ -1,10 +1,9 @@
 import { create } from 'zustand';
 
 // Whether the customer has started an order -- picked Pickup or Delivery on
-// Home and gone to the menu -- since opening the app or signing in. Until
-// then the first tab is "Home" and takes them back to Home; after, it's
-// "Menu" ((main)/_layout.tsx). Deliberately not saved: every launch starts
-// on Home.
+// Home, or opened the menu -- since opening the app or signing in. Deals and
+// an empty Orders tab use it to send them back to the menu rather than Home.
+// Deliberately not saved: every launch starts on Home.
 interface NavState {
   orderStarted: boolean;
   setOrderStarted: (started: boolean) => void;
