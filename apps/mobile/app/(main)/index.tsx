@@ -41,6 +41,7 @@ import { reorderFromOrder, reorderUsualItem } from '../../lib/reorder';
 import { useStoreRush } from '../../hooks/useStoreRush';
 import { distanceKm } from '../../lib/geo';
 import { storeStatus } from '../../lib/hours';
+import SpecialHours from '../../components/SpecialHours';
 import { useLocations } from '../../hooks/useLocations';
 import { useProfile } from '../../hooks/useProfile';
 import { useDrops } from '../../hooks/useDrops';
@@ -1180,6 +1181,7 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                   </View>
+                  <SpecialHours hours={item.hours} />
                   {ordersOnline ? (
                     <View className="flex-row mt-3" style={{ gap: 8 }}>
                       <StoreOrderButton

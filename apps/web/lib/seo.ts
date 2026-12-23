@@ -1,5 +1,5 @@
 import type { Category, MenuItem, Store } from "./menu";
-import { DAY_NAMES } from "./hours";
+import { DAY_NAMES, hoursForDate, specialDays } from "./hours";
 
 export const SITE_URL = "https://alpaninos.com";
 
@@ -57,6 +57,15 @@ export function restaurantJsonLd(stores: Store[]) {
           const hours = store.hours?.[day];
           return hours ? [{ "@type": "OpeningHoursSpecification", dayOfWeek: day.charAt(0).toUpperCase() + day.slice(1), opens: hours.open, closes: hours.close }] : [];
         }),
+        // Holidays and other days with their own hours (closed: no times).
+        ...(specialDays(store.hours).length
+          ? {
+              specialOpeningHoursSpecification: specialDays(store.hours).map(({ key }) => {
+                const h = store.hours ? hoursForDate(store.hours, key) : null;
+                return { "@type": "OpeningHoursSpecification", validFrom: key, validThrough: key, opens: h?.open ?? "00:00", closes: h?.close ?? "00:00" };
+              }),
+            }
+          : {}),
         potentialAction: {
           "@type": "OrderAction",
           target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/menu?store=${store.id}`, actionPlatform: ["http://schema.org/DesktopWebPlatform", "http://schema.org/MobileWebPlatform"] },

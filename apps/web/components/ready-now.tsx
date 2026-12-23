@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { browserSupabase } from "@/lib/browser-supabase";
 import { storeStatus, type WeekHours } from "@/lib/hours";
+import { useLiveHours } from "@/lib/live-hours";
 import { canOrderAsap, estimateReadyMinutes } from "@/lib/ordering/timing";
 
 // Right on the order button: "Open now · ready in about 20 min" -- the
@@ -11,7 +12,8 @@ import { canOrderAsap, estimateReadyMinutes } from "@/lib/ordering/timing";
 // and that they can order ahead. Worked out in the visitor's browser (on
 // Ontario time), so a page built earlier never shows a stale "Open now";
 // nothing shows until it's known.
-export default function ReadyNow({ storeId, hours, tone = "dark" }: { storeId: string; hours: WeekHours | null; tone?: "dark" | "light" | "brand" }) {
+export default function ReadyNow({ storeId, hours: fromPage, tone = "dark" }: { storeId: string; hours: WeekHours | null; tone?: "dark" | "light" | "brand" }) {
+  const hours = useLiveHours(storeId, fromPage);
   const [now, setNow] = useState<Date | null>(null);
   const [rush, setRush] = useState(0);
 
@@ -27,7 +29,7 @@ export default function ReadyNow({ storeId, hours, tone = "dark" }: { storeId: s
     const load = () =>
       browserSupabase()
         .rpc("get_store_rush", { p_location_id: storeId })
-        .then(({ data }) => !cancelled && setRush(Number(data) || 0));
+        .then(({ data }) => !cancelled && setRush(Number(data?.extra_minutes ?? 0)));
     load();
     const timer = setInterval(load, 180_000);
     return () => {

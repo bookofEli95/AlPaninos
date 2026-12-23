@@ -8,6 +8,8 @@
 // the order goes into the store's Clover POS (store_clover; see
 // _shared/clover-orders.ts), unless the card payment already put it there.
 // An unpaid order cancelled on the store screen comes back off Clover.
+// functions/order-watch calls it again (retry) for an order whose email or
+// Clover order didn't go through.
 //
 // A status change tells the customer:
 //   * by push notification (Expo's push service -- free, no API key), when
@@ -313,7 +315,7 @@ Deno.serve(async (req) => {
     if (placed || justPaid) {
       const [store, clover] = await Promise.all([
         emailStore(supabase, order).catch((e) => (console.error('Store email:', e), 'failed')),
-        sendToClover(order.id).catch((e) => (console.error('Clover:', e), 'failed')),
+        sendToClover(order.id, { retry: payload?.retry === true }).catch((e) => (console.error('Clover:', e), 'failed')),
       ]);
       return new Response(JSON.stringify({ store, clover }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
@@ -330,7 +332,7 @@ Deno.serve(async (req) => {
       results.clover = await removeFromClover(order.id).catch((e) => (console.error('Clover:', e), 'failed'));
     } else if (order.status !== 'completed' && !order.clover_order_id) {
       // Not in Clover yet (it couldn't be reached when the order came in).
-      results.clover = await sendToClover(order.id, { print: false }).catch((e) => (console.error('Clover:', e), 'failed'));
+      results.clover = await sendToClover(order.id, { print: false, retry: true }).catch((e) => (console.error('Clover:', e), 'failed'));
     }
 
     // ---- Push ---------------------------------------------------------------

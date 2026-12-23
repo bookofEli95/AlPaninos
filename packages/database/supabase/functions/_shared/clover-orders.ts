@@ -275,12 +275,28 @@ export async function recordOnlinePayment(store: CloverStore, cloverOrderId: str
   return 'recorded';
 }
 
+// This order in Clover already, if an earlier try made it but the answer
+// never got back (Clover was slow, the connection dropped) -- found by its
+// number in the title, so trying again never makes a second one.
+async function findCloverOrder(store: CloverStore, order: any): Promise<string | null> {
+  const since = new Date(order.created_at).getTime() - 5 * 60_000;
+  const number = `Web ${orderNumber(order)}`;
+  for (let offset = 0; offset < 1000; offset += 200) {
+    const page = await clover(store, 'GET', `/orders?filter=${encodeURIComponent(`createdTime>=${since}`)}&limit=200&offset=${offset}`);
+    const rows = page?.elements ?? [];
+    const found = rows.find((o: any) => String(o.title ?? '').includes(number) || String(o.note ?? '').includes(`ORDER ${orderNumber(order)}`));
+    if (found) return String(found.id);
+    if (rows.length < 200) return null;
+  }
+  return null;
+}
+
 // Send a new order to Clover (pay at the store, invoice, or a card order
 // paid the fallback way): make it, record an online payment, print it.
 // Also tried again when the order moves on the store screen, in case
 // Clover couldn't be reached when it came in (no ticket then: the kitchen
 // already has it).
-export async function sendToClover(orderId: string, { print = true }: { print?: boolean } = {}): Promise<string> {
+export async function sendToClover(orderId: string, { print = true, retry = false }: { print?: boolean; retry?: boolean } = {}): Promise<string> {
   const order = await loadOrder(orderId);
   if (!order) return 'no such order';
   if (order.clover_order_id) return 'already in Clover';
@@ -290,7 +306,9 @@ export async function sendToClover(orderId: string, { print = true }: { print?: 
   if (!(await claimForClover(order.id))) return 'already being sent';
   let id: string;
   try {
-    id = (await createCloverOrder(store, order, { paidOnline: order.payment_status === 'paid' })).id;
+    const already = retry ? await findCloverOrder(store, order) : null;
+    if (already) await clover(store, 'POST', `/orders/${already}`, { state: 'open' }).catch((e) => console.error('Clover order state:', e));
+    id = already ?? (await createCloverOrder(store, order, { paidOnline: order.payment_status === 'paid' })).id;
   } catch (e) {
     await saveCloverOrder(order.id, null).catch(() => {});
     console.error('Clover order failed:', e);

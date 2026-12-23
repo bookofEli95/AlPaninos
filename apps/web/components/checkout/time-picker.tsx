@@ -15,9 +15,10 @@ export function RegularTimePicker({
   slot,
   onChange,
   mode,
-  openNow,
+  status,
 }: {
-  openNow: boolean;
+  // Open now, or why not (lib/hours.ts storeStatus).
+  status: { open: boolean; label: string };
   asapAvailable: boolean;
   asapMinutes: number;
   days: OrderDay[];
@@ -45,8 +46,10 @@ export function RegularTimePicker({
             <span className="block text-[13px] text-stone-500">
               {asapAvailable
                 ? `${mode === "delivery" ? "At your door" : "Ready"} in about ${asapMinutes} min`
-                : openNow
+                : status.open
                 ? "Too close to closing time"
+                : status.label.includes("paused")
+                ? status.label
                 : "We're closed right now"}
             </span>
           </span>

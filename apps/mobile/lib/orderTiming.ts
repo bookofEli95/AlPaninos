@@ -1,4 +1,4 @@
-import { WeekHours } from './hours';
+import { WeekHours, hoursForDate, pausedUntil } from './hours';
 
 // There's no kitchen/staff app yet setting real prep times, so checkout
 // (cart.tsx) computes a one-time estimate from order size -- plus a bit
@@ -14,7 +14,6 @@ export function estimateReadyMinutes(orderType: 'pickup' | 'delivery', itemCount
 export type PickupSlot = { time: Date; label: string };
 
 const SLOT_INTERVAL_MINUTES = 15;
-export const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 
 export function formatSlotTime(date: Date): string {
   let h = date.getHours();
@@ -26,7 +25,7 @@ export function formatSlotTime(date: Date): string {
 
 // The store's opening/closing time on a given calendar day, as Dates.
 function hoursOn(hours: WeekHours, date: Date): { openAt: Date; closeAt: Date } | null {
-  const day = hours[DAY_NAMES[date.getDay()]];
+  const day = hoursForDate(hours, date);
   if (!day) return null;
   const [openH, openM] = day.open.split(':').map(Number);
   const [closeH, closeM] = day.close.split(':').map(Number);
@@ -36,8 +35,8 @@ function hoursOn(hours: WeekHours, date: Date): { openAt: Date; closeAt: Date } 
   };
 }
 
-// Whether an order can be made right now ("ASAP"): the store is open, and
-// the order can be ready before it closes. No hours on file counts as open
+// Whether an order can be made right now ("ASAP"): the store is open, not
+// pausing online orders, and the order can be ready before it closes. No hours on file counts as open
 // (the same as Home). When this is false, the order has to be scheduled
 // for a time the store is open (getOrderDays).
 export function canOrderAsap(
@@ -49,7 +48,7 @@ export function canOrderAsap(
 ): boolean {
   if (!hours) return true;
   const today = hoursOn(hours, now);
-  if (!today) return false;
+  if (!today || pausedUntil(hours, now)) return false;
   const readyAt = now.getTime() + estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000;
   return now >= today.openAt && now < today.closeAt && readyAt <= today.closeAt.getTime();
 }
@@ -72,6 +71,8 @@ export function getOrderDays(
 ): OrderDay[] {
   if (!hours) return [];
   const prepMs = estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000;
+  // While orders are paused, the kitchen starts on new ones afterwards.
+  const startMs = (pausedUntil(hours, now) ?? now).getTime();
   const days: OrderDay[] = [];
 
   for (let ahead = 0; ahead < 8 && days.length < 3; ahead++) {
@@ -79,7 +80,7 @@ export function getOrderDays(
     const open = hoursOn(hours, date);
     if (!open) continue;
 
-    const earliest = new Date(Math.max(now.getTime(), open.openAt.getTime()) + prepMs);
+    const earliest = new Date(Math.max(startMs, open.openAt.getTime()) + prepMs);
     earliest.setMinutes(Math.ceil(earliest.getMinutes() / SLOT_INTERVAL_MINUTES) * SLOT_INTERVAL_MINUTES, 0, 0);
 
     const slots: PickupSlot[] = [];
@@ -109,7 +110,8 @@ export function isOrderTimeAvailable(
   rushMinutes = 0,
   now: Date = new Date()
 ): boolean {
-  if (time.getTime() < now.getTime() + estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000 - 60000) return false;
+  const startMs = (pausedUntil(hours, now) ?? now).getTime();
+  if (time.getTime() < startMs + estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000 - 60000) return false;
   if (!hours) return true;
   const day = hoursOn(hours, time);
   return !!day && time >= day.openAt && time <= day.closeAt;

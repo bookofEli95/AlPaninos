@@ -16,6 +16,8 @@ type Props = {
   // now -- it isn't while the store is closed.
   orderDays: OrderDay[];
   asapAvailable: boolean;
+  // Why not, when it isn't: "We're closed right now".
+  notNow: string;
   asapLabel: string;
   selected: Date | null;
   // Catering mode: pick a day first, then a time on it -- and no ASAP
@@ -59,6 +61,7 @@ export default function TimeSlotPickerSheet({
   onSelect,
   orderDays,
   asapAvailable,
+  notNow,
   asapLabel,
   selected,
   days,
@@ -237,9 +240,9 @@ export default function TimeSlotPickerSheet({
             </TouchableOpacity>
           ) : (
             <View className="flex-row items-center bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-3">
-              <Ionicons name="moon" size={16} color="#B45309" />
+              <Ionicons name="time" size={16} color="#B45309" />
               <Text className="text-amber-900 text-sm font-inter-semibold ml-2 flex-1">
-                We're closed right now -- pick a time when we're open.
+                {notNow} Pick a time that works for you.
               </Text>
             </View>
           )}

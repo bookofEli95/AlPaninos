@@ -1,4 +1,4 @@
-import { DAY_NAMES, type WeekHours } from "@/lib/hours";
+import { hoursForDate, pausedUntil, storeDateKey, type WeekHours } from "@/lib/hours";
 
 // When an order can be ready -- the app's lib/orderTiming.ts, but always on
 // the stores' own clock (Ontario), so someone ordering from another time
@@ -70,7 +70,7 @@ export function formatSlotTime(date: Date): string {
 // The store's opening and closing on the day a moment falls on (store clock).
 function hoursOn(hours: WeekHours, date: Date): { openAt: Date; closeAt: Date } | null {
   const p = storeParts(date);
-  const day = hours[DAY_NAMES[p.dayIndex]];
+  const day = hoursForDate(hours, storeDateKey(date));
   if (!day) return null;
   const [openH, openM] = day.open.split(":").map(Number);
   const [closeH, closeM] = day.close.split(":").map(Number);
@@ -80,8 +80,9 @@ function hoursOn(hours: WeekHours, date: Date): { openAt: Date; closeAt: Date } 
   };
 }
 
-// Whether an order can be made right now ("ASAP"): open, and able to be
-// ready before closing. No hours on file counts as open.
+// Whether an order can be made right now ("ASAP"): open, not paused by the
+// store, and able to be ready before closing. No hours on file counts as
+// open.
 export function canOrderAsap(
   hours: WeekHours | null | undefined,
   orderType: "pickup" | "delivery",
@@ -91,7 +92,7 @@ export function canOrderAsap(
 ): boolean {
   if (!hours) return true;
   const today = hoursOn(hours, now);
-  if (!today) return false;
+  if (!today || pausedUntil(hours, now)) return false;
   const readyAt = now.getTime() + estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000;
   return now >= today.openAt && now < today.closeAt && readyAt <= today.closeAt.getTime();
 }
@@ -111,12 +112,14 @@ export function getOrderDays(
 ): OrderDay[] {
   if (!hours) return [];
   const prepMs = estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000;
+  // While orders are paused, the kitchen starts on new ones afterwards.
+  const startMs = (pausedUntil(hours, now) ?? now).getTime();
   const days: OrderDay[] = [];
   for (let ahead = 0; ahead < 8 && days.length < 3; ahead++) {
     const dayStart = storeDayStart(now, ahead);
     const open = hoursOn(hours, new Date(dayStart.getTime() + 12 * 3600000));
     if (!open) continue;
-    const earliestMs = Math.max(now.getTime(), open.openAt.getTime()) + prepMs;
+    const earliestMs = Math.max(startMs, open.openAt.getTime()) + prepMs;
     const step = SLOT_INTERVAL_MINUTES * 60000;
     // Round up to the next quarter hour (store and UTC quarter hours line up).
     const first = Math.ceil(earliestMs / step) * step;
@@ -139,7 +142,8 @@ export function isOrderTimeAvailable(
   rushMinutes = 0,
   now: Date = new Date()
 ): boolean {
-  if (time.getTime() < now.getTime() + estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000 - 60000) return false;
+  const startMs = (pausedUntil(hours, now) ?? now).getTime();
+  if (time.getTime() < startMs + estimateReadyMinutes(orderType, itemCount, rushMinutes) * 60000 - 60000) return false;
   if (!hours) return true;
   const day = hoursOn(hours, time);
   return !!day && time >= day.openAt && time <= day.closeAt;

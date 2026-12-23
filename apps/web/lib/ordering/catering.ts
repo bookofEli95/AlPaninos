@@ -1,4 +1,4 @@
-import { DAY_NAMES, type WeekHours } from "@/lib/hours";
+import { hoursForDate, storeDateKey, type WeekHours } from "@/lib/hours";
 import { formatSlotTime, storeDate, storeDayStart, storeParts, type Slot } from "./timing";
 
 // Catering rules -- the same as the app's lib/catering.ts and the
@@ -52,7 +52,7 @@ export function getCateringDays(hours: WeekHours | null | undefined, now: Date =
   for (let i = 0; i < CATERING_BOOKING_DAYS; i++) {
     const date = storeDate(first.year, first.month, first.day + i);
     const p = storeParts(date);
-    const dayHours = hours[DAY_NAMES[p.dayIndex]];
+    const dayHours = hoursForDate(hours, storeDateKey(date));
     const base = {
       key: date.toISOString(),
       weekday: weekdayFmt.format(date),

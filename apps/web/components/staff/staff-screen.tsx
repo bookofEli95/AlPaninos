@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellRing, ChefHat, Check, Loader2, LogOut, Mail, PackageCheck, Phone, Printer, Store, Truck, Volume2, VolumeX, Wifi, WifiOff, X } from "lucide-react";
 import { browserSupabase, useSession } from "@/lib/browser-supabase";
 import SoldOutButton from "./sold-out-panel";
+import StoreControls from "./store-controls";
 import { playChime, unlockSound } from "@/lib/staff/chime";
 import { clockTime, formatDayAndTime, storeDayStart } from "@/lib/ordering/timing";
 import { money, prettyPhone } from "@/lib/format";
@@ -509,6 +510,19 @@ function Board({ userEmail }: { userEmail: string }) {
   const isLater = useCallback((o: Order) => o.status === "received" && due(o).getTime() - now > LATER_MINUTES * 60000, [now]);
   const unacked = active.filter((o) => o.status === "received" && !acked.has(o.id));
 
+  // Tell the database which new orders have been tapped, so nobody's
+  // alerted about them (the order_watch migration). Tried again with the
+  // next refresh if it didn't get through.
+  const seenSent = useRef(new Set<string>());
+  useEffect(() => {
+    const ids = orders.filter((o) => o.status === "received" && acked.has(o.id) && !seenSent.current.has(o.id)).map((o) => o.id);
+    if (!ids.length) return;
+    ids.forEach((id) => seenSent.current.add(id));
+    supabase.rpc("mark_orders_seen", { p_orders: ids }).then(({ error }) => {
+      if (error) ids.forEach((id) => seenSent.current.delete(id));
+    });
+  }, [supabase, orders, acked]);
+
   // The chime, every few seconds, until every new order's been seen.
   const unackedCount = unacked.length;
   useEffect(() => {
@@ -600,7 +614,8 @@ function Board({ userEmail }: { userEmail: string }) {
             {online ? <Wifi className="size-3.5" aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}
             {online ? `Live${lastSync ? ` · ${clockTime(new Date(lastSync).toISOString())}` : ""}` : "Can't reach orders, check the Wi-Fi"}
           </span>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <StoreControls key={`hours-${storeId}`} storeId={storeId} />
             <SoldOutButton key={storeId} storeId={storeId} />
             <button
               type="button"

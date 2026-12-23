@@ -18,6 +18,7 @@ import { CATERING_MAX_DELIVERY_KM, getCateringDays, isCateringSlotAllowed } from
 import { pointsForSubtotal, pointsProgressLabel } from "@/lib/ordering/points";
 import type { Store } from "@/lib/menu";
 import { storeStatus } from "@/lib/hours";
+import { useLiveHours } from "@/lib/live-hours";
 import { money } from "@/lib/format";
 import { addressLookupOn } from "@/lib/places";
 import { LAUNCH } from "@/lib/launch";
@@ -188,7 +189,9 @@ export default function Checkout({
       .then(({ data }) => setRush(Number(data?.extra_minutes ?? 0)));
   }, [c.storeId]);
 
-  const hours = store?.hours ?? null;
+  // As they are right now: the store can pause orders or close early while
+  // someone's checking out.
+  const hours = useLiveHours(store?.id, store?.hours ?? null);
   const now = useMemo(() => new Date(clock), [clock]);
   const asapAvailable = canOrderAsap(hours, c.mode, totals.itemCount, rush, now);
   const asapMinutes = estimateReadyMinutes(c.mode, totals.itemCount, rush);
@@ -313,9 +316,9 @@ export default function Checkout({
       } else {
         if (slot && !isOrderTimeAvailable(slot, hours, c.mode, totals.itemCount, rush)) {
           setSlot(null);
-          return fail("That time has passed or the store is closed then. Please choose another time.", "when");
+          return fail("That time isn't available any more. Please choose another time.", "when");
         }
-        if (!slot && !canOrderAsap(hours, c.mode, totals.itemCount, rush)) return fail("It's too late for as soon as possible. Choose a time when the store is open.", "when");
+        if (!slot && !canOrderAsap(hours, c.mode, totals.itemCount, rush)) return fail("As soon as possible isn't available right now. Please choose a time.", "when");
       }
       if (guestForm || needsDetails) {
         if (!firstName.trim() || (!cateringForm && !lastName.trim()) || !phone.trim()) return fail("Enter your name and phone number.", "details");
@@ -521,7 +524,7 @@ export default function Checkout({
           <MapPin className="size-3.5" aria-hidden />
           {store.address}
         </span>
-        <StoreStatus hours={store.hours} />
+        <StoreStatus storeId={store.id} hours={store.hours} />
       </p>
       {pendingStore && (
         <div className="mt-4 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
@@ -579,7 +582,7 @@ export default function Checkout({
       {isCatering ? (
         <CateringTimePicker days={cateringDays} slot={slot} onChange={setSlot} />
       ) : (
-        <RegularTimePicker openNow={storeStatus(hours, now).open} asapAvailable={asapAvailable} asapMinutes={asapMinutes} days={orderDays} slot={slot} onChange={setSlot} mode={c.mode} />
+        <RegularTimePicker status={storeStatus(hours, now)} asapAvailable={asapAvailable} asapMinutes={asapMinutes} days={orderDays} slot={slot} onChange={setSlot} mode={c.mode} />
       )}
     </>
   );

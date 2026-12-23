@@ -6,6 +6,7 @@ import StoreStatus from "@/components/store-status";
 import ComingSoon from "@/components/coming-soon";
 import { getStores } from "@/lib/menu";
 import { LAUNCH, everydayModes, isComingSoon, takesOnlineOrders, whereWeAre } from "@/lib/launch";
+import SpecialHours from "@/components/special-hours";
 import { weekSummary } from "@/lib/hours";
 import { restaurantJsonLd } from "@/lib/seo";
 
@@ -53,7 +54,7 @@ export default async function LocationsPage() {
                   <div>
                     <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink">{s.name}</h2>
                     <div className="mt-2">
-                      <StoreStatus hours={s.hours} />
+                      <StoreStatus storeId={s.id} hours={s.hours} />
                     </div>
                     {s.address && (
                       <p className="mt-3 flex items-start gap-2 text-[15px] text-stone-600">
@@ -105,6 +106,7 @@ export default async function LocationsPage() {
                           <dd className="tabular-nums text-stone-600">{row.time}</dd>
                         </div>
                       ))}
+                      <SpecialHours hours={s.hours} />
                     </dl>
                   </div>
                 </div>

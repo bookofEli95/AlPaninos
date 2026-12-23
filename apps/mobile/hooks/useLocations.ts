@@ -12,5 +12,7 @@ export function useLocations() {
       if (error) throw error;
       return data;
     },
+    // The store can pause orders or close early at any moment.
+    refetchInterval: 60 * 1000,
   });
 }

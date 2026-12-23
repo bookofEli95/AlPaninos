@@ -1,5 +1,5 @@
-import { WeekHours } from './hours';
-import { DAY_NAMES, PickupSlot, formatSlotTime } from './orderTiming';
+import { WeekHours, hoursForDate } from './hours';
+import { PickupSlot, formatSlotTime } from './orderTiming';
 
 // Catering (phase 1) rules -- see the catering migration. Kept in one place
 // so the cart, item screen and menu all describe the same thing.
@@ -64,7 +64,7 @@ export function getCateringDays(hours: WeekHours | null | undefined, now: Date =
 
   for (let i = 0; i < CATERING_BOOKING_DAYS; i++) {
     const date = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
-    const dayHours = hours[DAY_NAMES[date.getDay()]];
+    const dayHours = hoursForDate(hours, date);
     const base = {
       date,
       label: dayLabel(date, now),

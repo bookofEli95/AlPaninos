@@ -37,6 +37,7 @@ import {
   getOrderDays,
   isOrderTimeAvailable,
 } from '../../lib/orderTiming';
+import { storeStatus } from '../../lib/hours';
 import {
   CATERING_MAX_DELIVERY_KM,
   CATERING_MIN_SUBTOTAL,
@@ -165,6 +166,14 @@ export default function CartScreen() {
     () => canOrderAsap(locationHours, orderType, itemCount, rushMinutes),
     [locationHours, orderType, itemCount, rushMinutes, clockTick]
   );
+  // Why it can't be made right now: closed, paused by the store, or open
+  // but too close to closing.
+  const status = storeStatus(locationHours);
+  const notNow = status.label.includes('paused')
+    ? `${status.label}.`
+    : status.open
+    ? "It's too close to closing time."
+    : "We're closed right now.";
   const orderDays = useMemo(
     () => getOrderDays(locationHours, orderType, itemCount, rushMinutes),
     [locationHours, orderType, itemCount, rushMinutes, clockTick]
@@ -519,13 +528,13 @@ export default function CartScreen() {
       if (selectedSlot && !isOrderTimeAvailable(selectedSlot, locationHours, orderType, itemCount, rushMinutes)) {
         hapticError();
         setSelectedSlot(null);
-        Alert.alert('Time No Longer Available', 'That time has passed or the store is closed then. Please choose another time.');
+        Alert.alert('Time No Longer Available', "That time isn't available any more. Please choose another time.");
         setTimePickerVisible(true);
         return;
       }
       if (!selectedSlot && !canOrderAsap(locationHours, orderType, itemCount, rushMinutes)) {
         hapticError();
-        Alert.alert("We're Closed Right Now", 'Choose a time when the store is open to order ahead.');
+        Alert.alert('Choose a Time', `${notNow} You can still order ahead.`);
         setTimePickerVisible(true);
         return;
       }
@@ -912,11 +921,11 @@ export default function CartScreen() {
                           ? 'Choose a date & time'
                           : asapAvailable
                           ? `ASAP (~${estimateReadyMinutes(orderType, itemCount, rushMinutes)} min)`
-                          : 'Closed -- choose a time'}
+                          : 'Choose a time'}
                       </Text>
                       {!isCateringOrder && !asapAvailable && (
                         <Text className="text-[13px] font-inter-semibold text-amber-700 mt-0.5" numberOfLines={1}>
-                          We're closed now -- ordering ahead
+                          {notNow} Ordering ahead
                         </Text>
                       )}
                       {!isCateringOrder && asapAvailable && !selectedSlot && rushMinutes > 0 && (
@@ -1459,6 +1468,7 @@ export default function CartScreen() {
         }}
         orderDays={orderDays}
         asapAvailable={asapAvailable}
+        notNow={notNow}
         asapLabel={`${estimateReadyMinutes(orderType, itemCount, rushMinutes)} min`}
         selected={selectedSlot}
         days={isCateringOrder ? cateringDays : undefined}

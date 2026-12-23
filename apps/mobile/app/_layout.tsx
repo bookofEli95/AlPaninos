@@ -29,6 +29,7 @@ import * as Haptics from "expo-haptics";
 import { supabase } from "../lib/supabase";
 import { useAuthStore } from "../store/authStore";
 import { registerForPushNotificationsAsync, savePushToken } from "../lib/pushNotifications";
+import { watchForAppUpdates } from "../lib/appUpdates";
 import AlertHost from "../components/AlertHost";
 
 // The phone's launch screen (set in app.json: the intro's red with the cream
@@ -126,6 +127,9 @@ export default function Layout() {
   const router = useRouter();
   const [splashComplete, setSplashComplete] = useState(false);
   const navigationAttempted = useRef(false);
+
+  // Fixes sent to phones without a new build (lib/appUpdates.ts).
+  useEffect(() => watchForAppUpdates(), []);
 
   // Screens only mount once fonts are ready (see the Stack below) -- text
   // measured before a custom font loads keeps the fallback font's width, so

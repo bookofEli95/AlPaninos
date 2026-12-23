@@ -4,6 +4,10 @@
     "slug": "expo-template-blank-typescript",
     "scheme": "alpaninos",
     "version": "1.0.0",
+    "runtimeVersion": "1",
+    "updates": {
+      "url": "https://u.expo.dev/0687aaae-1eee-47e3-a705-1f9fd9c1e1ca"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

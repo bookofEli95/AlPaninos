@@ -7,6 +7,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
 import { useLocations } from '../../hooks/useLocations';
 import { storeStatus } from '../../lib/hours';
+import SpecialHours from '../../components/SpecialHours';
 import { canChangeStore, isComingSoon } from '../../lib/launch';
 import AccountSetupSheet from '../../components/AccountSetupSheet';
 import GuestJoinCard from '../../components/GuestJoinCard';
@@ -185,6 +186,7 @@ export default function MoreScreen() {
                       </TouchableOpacity>
                     )}
                   </View>
+                  <SpecialHours hours={location.hours} />
                 </View>
               );
             })}

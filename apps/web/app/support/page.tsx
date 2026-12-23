@@ -40,7 +40,7 @@ export default async function SupportPage({ searchParams }: PageProps<"/support"
                 <div key={s.id} className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
                   <p className="font-display text-xl font-extrabold text-ink">{s.name}</p>
                   <div className="mt-1.5">
-                    <StoreStatus hours={s.hours} />
+                    <StoreStatus storeId={s.id} hours={s.hours} />
                   </div>
                   {s.address && (
                     <p className="mt-2 flex items-start gap-1.5 text-[14px] text-stone-600">

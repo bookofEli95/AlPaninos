@@ -35,5 +35,7 @@ export function useLocationDetails(locationId: string | null) {
       };
     },
     enabled: !!locationId,
+    // The store can pause orders or close early at any moment.
+    refetchInterval: 60 * 1000,
   });
 }

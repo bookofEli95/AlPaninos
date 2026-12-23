@@ -14,6 +14,7 @@ import { LAUNCH, isComingSoon, orderingArea, takesOnlineOrders } from "@/lib/lau
 import HeroVideo from "@/components/hero-video";
 import { restaurantJsonLd } from "@/lib/seo";
 import { dealCategory, dealTerms, dealValue, getDeals, type Deal } from "@/lib/deals";
+import SpecialHours from "@/components/special-hours";
 import { weekSummary } from "@/lib/hours";
 import { REWARD_TIERS } from "@/lib/ordering/points";
 import { photoSrc } from "@/lib/photos";
@@ -310,7 +311,7 @@ export default async function HomePage() {
                         </a>
                       )}
                       <div className="mt-3">
-                        <StoreStatus hours={s.hours} />
+                        <StoreStatus storeId={s.id} hours={s.hours} />
                       </div>
                       <div className="mt-5 flex flex-wrap items-center gap-2.5">
                         {takesOnlineOrders(s) ? (
@@ -342,6 +343,7 @@ export default async function HomePage() {
                           <dd className="text-stone-600 tabular-nums">{row.time}</dd>
                         </div>
                       ))}
+                      <SpecialHours hours={s.hours} />
                     </dl>
                   </article>
                 )

@@ -79,8 +79,9 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
         role="dialog"
         aria-modal="true"
         aria-label="Your order"
-        className={`absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-white shadow-2xl outline-none transition-transform duration-300 ease-out ${
-          open ? "translate-x-0" : "translate-x-full"
+        className={`absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-white outline-none transition-[translate,box-shadow] duration-300 ease-out ${
+          // No shadow while it's off the screen: it'd show along the edge of the page.
+          open ? "translate-x-0 shadow-2xl" : "translate-x-full"
         }`}
       >
         <div className="flex items-start justify-between gap-4 bg-ink px-5 py-4 text-white">

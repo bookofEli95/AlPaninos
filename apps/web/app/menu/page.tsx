@@ -64,7 +64,7 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
                     {store.name}
                     {store.address ? `, ${store.address.split(",")[0]}` : ""}
                   </span>
-                  <StoreStatus hours={store.hours} tone="dark" />
+                  <StoreStatus storeId={store.id} hours={store.hours} tone="dark" />
                 </p>
               )}
             </div>
