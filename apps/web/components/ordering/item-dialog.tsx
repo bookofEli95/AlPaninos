@@ -27,7 +27,7 @@ import { CATERING_RULES_SUMMARY, servesLabel } from "@/lib/ordering/catering";
 import { money, tidyDescription } from "@/lib/format";
 import { isSoldOut } from "@/lib/sold-out";
 import { kitchenNoteSuggestions, takesKitchenNotes } from "@/lib/ordering/kitchen-notes";
-import { DietaryChips, DietaryDisclaimer } from "@/components/dietary";
+import { DietaryChips, AllergyNote } from "@/components/dietary";
 
 type Item = {
   id: string;
@@ -248,7 +248,7 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
             <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:overflow-hidden">
               {/* The item */}
               <div className="lg:overflow-y-auto lg:border-r lg:border-stone-200">
-                <FoodPhoto src={item.image_url} alt={item.name} sizes="(min-width: 1024px) 420px, 100vw" priority className="aspect-[16/10] w-full lg:aspect-[4/3]" />
+                <FoodPhoto src={item.image_url} alt={item.name} sizes="(min-width: 1024px) 420px, 100vw" priority className="aspect-[16/9] w-full lg:aspect-[4/3]" />
                 <div className="p-5 sm:p-7">
                   {item.menu_categories?.name && (
                     <p className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-brand">{item.menu_categories.name}</p>
@@ -258,10 +258,12 @@ export default function ItemDialog({ itemId, editLineId, reward, onClose }: { it
                   {(item.dietary_tags?.length ?? 0) > 0 && (
                     <div className="mt-3.5">
                       <DietaryChips tags={item.dietary_tags} />
-                      <DietaryDisclaimer className="mt-2" />
+                      <AllergyNote className="mt-2.5" />
                     </div>
                   )}
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {/* Phones: the price is on the button right below, so the choices
+                      come up sooner. */}
+                  <div className={`mt-4 flex-wrap items-center gap-x-4 gap-y-2 ${perPerson || item.serves_min ? "flex" : "hidden lg:flex"}`}>
                     <span className="text-2xl font-extrabold tabular-nums text-ink">
                       {money(item.base_price)}
                       {perPerson && <span className="text-[15px] font-bold text-stone-500"> / person</span>}

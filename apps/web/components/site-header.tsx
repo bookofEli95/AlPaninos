@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { everydayModes, orderingArea } from "@/lib/launch";
+import HeaderNav from "./header-nav";
 import MobileNav from "./mobile-nav";
 import BrandMark from "./brand-mark";
 import { HeaderAccount, HeaderCart, HeaderOrderNow, HeaderStore } from "./header-ordering";
@@ -19,7 +20,7 @@ const NAV = [
 export default function SiteHeader() {
   return (
     <>
-      <div className="hidden bg-ink text-[13px] text-stone-300 md:block">
+      <aside aria-label="Al Panino's" className="hidden bg-ink text-[13px] text-stone-300 md:block">
         <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-6">
           <p>
             Order ahead for {everydayModes} in {orderingArea}, Ontario
@@ -35,23 +36,13 @@ export default function SiteHeader() {
             <HeaderAccount variant="strip" />
           </nav>
         </div>
-      </div>
+      </aside>
 
       <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-[var(--header-height)] max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:gap-8">
           <BrandMark />
 
-          <nav aria-label="Main" className="hidden h-full items-stretch lg:flex">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex items-center border-b-[3px] border-transparent px-3 pt-[3px] text-[14px] font-extrabold uppercase tracking-[0.06em] text-ink transition-colors hover:border-brand hover:text-brand"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <HeaderNav links={NAV} />
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <HeaderStore />

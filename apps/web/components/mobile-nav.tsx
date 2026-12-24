@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu as MenuIcon } from "lucide-react";
+import { ChevronRight, Menu as MenuIcon, X } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useSession } from "@/lib/browser-supabase";
 
@@ -40,25 +40,27 @@ export default function MobileNav({ links }: { links: { href: string; label: str
   }, []);
 
   return (
-    <details ref={ref} className="relative lg:hidden">
+    <details ref={ref} className="group lg:hidden">
       <summary
         className="flex size-11 cursor-pointer list-none items-center justify-center rounded-lg border border-stone-300 text-ink [&::-webkit-details-marker]:hidden"
         aria-label="Menu"
       >
-        <MenuIcon className="size-5" aria-hidden />
+        <MenuIcon className="size-5 group-open:hidden" aria-hidden />
+        <X className="hidden size-5 group-open:block" aria-hidden />
       </summary>
-      <nav aria-label="Main" className="absolute right-0 top-14 w-64 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl shadow-black/10">
+      <nav aria-label="Main" className="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--header-height))] animate-[nav-in_0.2s_ease-out] overflow-y-auto border-b border-stone-200 bg-white px-4 pb-5 pt-1 shadow-2xl shadow-black/20 sm:px-6">
         {links.map((item) => (
           // The same page again (Menu while on the menu) still closes it.
-          <Link key={item.href} href={item.href} onClick={close} className="block border-b border-stone-100 px-5 py-3.5 text-sm font-extrabold uppercase tracking-wide text-ink hover:bg-cream">
+          <Link key={item.href} href={item.href} onClick={close} aria-current={pathname === item.href ? "page" : undefined} className={`flex items-center justify-between border-b border-stone-200 py-3.5 font-display text-2xl font-extrabold tracking-tight ${pathname === item.href ? "text-brand" : "text-ink"}`}>
             {item.label}
+            <ChevronRight className="size-5 text-stone-400" aria-hidden />
           </Link>
         ))}
-        <div className="grid grid-cols-2 gap-2 p-3">
-          <Link href={ready && isMember ? "/account" : "/signin"} onClick={close} className="rounded-lg border border-stone-300 py-2.5 text-center text-sm font-bold text-ink">
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <Link href={ready && isMember ? "/account" : "/signin"} onClick={close} className="rounded-lg border border-stone-300 py-3.5 text-center text-[14px] font-extrabold uppercase tracking-wide text-ink">
             {ready && isMember ? "My Account" : "Sign In"}
           </Link>
-          <Link href={c.storeId ? `/menu?store=${c.storeId}&mode=${c.mode}` : "/menu"} onClick={close} className="rounded-lg bg-brand py-2.5 text-center text-sm font-bold text-white">
+          <Link href={c.storeId ? `/menu?store=${c.storeId}&mode=${c.mode}` : "/menu"} onClick={close} className="rounded-lg bg-brand py-3.5 text-center text-[14px] font-extrabold uppercase tracking-wide text-white">
             Order Now
           </Link>
         </div>

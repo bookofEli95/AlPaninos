@@ -2,30 +2,34 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, ShoppingBag, Store, UserRound } from "lucide-react";
+import { ShoppingBag, Store, UserRound } from "lucide-react";
 import { useOrdering } from "./ordering/ordering-provider";
 import { cartTotals, useCart } from "@/lib/cart";
 import { useSession } from "@/lib/browser-supabase";
+import { LAUNCH, orderingArea } from "@/lib/launch";
 import { money } from "@/lib/format";
 
 // The header's live parts: which store the order is from, the order
 // button (count and total), and the account link.
 
+// Which store the order is from. While only one takes online orders there's
+// nothing to choose: it says where, and goes to its hours and directions.
+const ONE_STORE = LAUNCH.orderingStores?.length === 1 && !LAUNCH.delivery;
+
 export function HeaderStore() {
   const c = useCart();
   return (
     <Link
-      href={c.storeId ? `/menu?store=${c.storeId}&mode=${c.mode}` : "/#locations"}
-      className="hidden items-center gap-2.5 rounded-lg border border-stone-300 py-1.5 pl-3 pr-2.5 transition-colors hover:border-ink xl:flex"
+      href={ONE_STORE ? "/locations" : c.storeId ? `/menu?store=${c.storeId}&mode=${c.mode}` : "/#locations"}
+      className="hidden items-center gap-2.5 rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:border-ink xl:flex"
     >
       <Store className="size-4 text-brand" aria-hidden />
       <span className="text-left leading-tight">
         <span className="block text-[11px] font-bold uppercase tracking-wide text-stone-500">
-          {c.storeId ? (c.mode === "delivery" ? "Delivery from" : "Pickup from") : "Ordering from"}
+          {c.storeId || ONE_STORE ? (c.mode === "delivery" ? "Delivery from" : "Pickup from") : "Ordering from"}
         </span>
-        <span className="block max-w-[11rem] truncate text-sm font-bold text-ink">{c.storeName || "Choose a store"}</span>
+        <span className="block max-w-[11rem] truncate text-sm font-bold text-ink">{c.storeName || (ONE_STORE ? `${orderingArea}, Ontario` : "Choose a store")}</span>
       </span>
-      <ChevronDown className="size-4 text-stone-500" aria-hidden />
     </Link>
   );
 }

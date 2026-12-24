@@ -56,7 +56,7 @@ export function dealValue(deal: Deal): string {
   return "DEAL";
 }
 
-// The small print, in words: "Pickup orders · 2 or more · Orders over $20 ·
+// The small print, in words: "Pickup orders · 2 or more · On orders of $20+ ·
 // Ends Oct 31".
 export function dealTerms(deal: Deal): string[] {
   const terms: string[] = [];
@@ -65,7 +65,7 @@ export function dealTerms(deal: Deal): string[] {
   if (unlocks(deal)) terms.push(`With ${deal.unlock_item_count} from ${(deal.unlock_category_names ?? []).join(" or ")}`);
   const min = Number(deal.min_item_count) || 0;
   if (min >= 2) terms.push(`When you get ${min} or more`);
-  if (Number(deal.min_order_amount) > 0) terms.push(`Orders over $${Number(deal.min_order_amount).toFixed(0)}`);
+  if (Number(deal.min_order_amount) > 0) terms.push(`On orders of $${Number(deal.min_order_amount).toFixed(0)}+`);
   if (deal.expires_at) {
     const ends = new Date(deal.expires_at).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" });
     terms.push(`Ends ${ends}`);

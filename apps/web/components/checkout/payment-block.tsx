@@ -158,7 +158,7 @@ export default function PaymentBlock({
             <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-labelledby="tip-label">
               {tipButton("none", tip.kind === "none", "No tip", null, () => onTip({ kind: "none" }))}
               {TIP_PERCENTS.map((p) =>
-                tipButton(String(p), tip.kind === "percent" && tip.percent === p, `${p}%`, money(tipAmount({ kind: "percent", percent: p }, beforeTax)), () =>
+                tipButton(String(p), tip.kind === "percent" && tip.percent === p, `${p}%`, beforeTax > 0 ? money(tipAmount({ kind: "percent", percent: p }, beforeTax)) : null, () =>
                   onTip({ kind: "percent", percent: p })
                 )
               )}

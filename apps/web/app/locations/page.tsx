@@ -26,7 +26,7 @@ export default async function LocationsPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(stores.filter((s) => !isComingSoon(s)))) }} />
-      <PageBanner crumb="Locations" eyebrow="Find us" title="Locations & Hours" intro={`Pressed fresh in St. Thomas and London, Ontario. Order ahead for ${everydayModes}, or drop in.`} />
+      <PageBanner crumb="Locations" eyebrow="Find us" title="Locations & Hours" intro={`Pressed fresh in ${whereWeAre}. Order ahead for ${everydayModes}, or drop in.`} />
       <div className="bg-cream">
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-2">
           {stores.map((s) => {

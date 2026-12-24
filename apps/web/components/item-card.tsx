@@ -15,6 +15,7 @@ export default function ItemCard({
   sizes = "(min-width: 1280px) 300px, (min-width: 768px) 33vw, 50vw",
   cta,
   soldOut = false,
+  row,
 }: {
   item: {
     id: string;
@@ -34,8 +35,42 @@ export default function ItemCard({
   cta?: ReactNode;
   // Sold out today: greyed out, and says so.
   soldOut?: boolean;
+  // Drinks and sauces: a slim row instead of a card with a big photo --
+  // with a small one ("photo") when the section has them.
+  row?: "photo" | "plain";
 }) {
   const description = tidyDescription(item.description);
+  if (row) {
+    return (
+      <div className={`group flex h-full min-h-[68px] items-center gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-stone-200 transition-shadow ${soldOut ? "" : "hover:shadow-[0_8px_20px_-12px_rgba(0,0,0,0.3)]"}`}>
+        {row === "photo" && <FoodPhoto src={item.image_url} alt="" sizes="48px" className={`-ml-1 size-12 shrink-0 rounded-lg ${soldOut ? "opacity-60 grayscale" : ""}`} />}
+        <div className="min-w-0 flex-1">
+          <h3 id={`${idBase}-name`} className={`font-display text-[17px] font-extrabold uppercase leading-tight tracking-[0.02em] ${soldOut ? "text-stone-500" : "text-ink"}`}>
+            {item.name}
+          </h3>
+          {!!description && (
+            <p id={`${idBase}-desc`} className="line-clamp-1 text-[12px] text-stone-500">
+              {description}
+            </p>
+          )}
+          <span id={`${idBase}-price`} className="text-[14px] font-bold tabular-nums text-stone-600">
+            {money(item.base_price)}
+          </span>
+        </div>
+        {soldOut ? (
+          <span id={`${idBase}-cta`} className="rounded-lg bg-stone-100 px-3 py-2 text-[12px] font-extrabold uppercase tracking-wide text-stone-600">
+            Sold out
+          </span>
+        ) : (
+          cta ?? (
+            <span id={`${idBase}-cta`} className="rounded-lg bg-brand px-3.5 py-2 text-[13px] font-extrabold uppercase tracking-wide text-white transition-colors group-hover:bg-brand-dark">
+              Add
+            </span>
+          )
+        )}
+      </div>
+    );
+  }
   return (
     <div
       className={`group flex h-full flex-col overflow-hidden rounded-xl bg-white ring-1 ring-stone-200 transition-shadow duration-300 ${

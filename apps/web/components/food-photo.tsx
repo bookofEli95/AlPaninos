@@ -1,9 +1,9 @@
 import Image from "next/image";
-import { UtensilsCrossed } from "lucide-react";
+import { ApStamp } from "./brand/marks";
 import { photoSrc } from "@/lib/photos";
 
 // A menu photo filling its box -- or, for an item without one yet, a calm
-// cream panel with a utensils mark instead of a broken image.
+// cream panel with the AP stamp instead of a broken image.
 export default function FoodPhoto({
   src,
   alt,
@@ -21,7 +21,7 @@ export default function FoodPhoto({
   if (!url) {
     return (
       <div className={`flex items-center justify-center bg-cream-deep ${className}`} aria-hidden>
-        <UtensilsCrossed className="size-8 text-stone-300" strokeWidth={1.5} />
+        <ApStamp className="h-1/2 max-h-24 -rotate-6 text-brand/25" />
       </div>
     );
   }

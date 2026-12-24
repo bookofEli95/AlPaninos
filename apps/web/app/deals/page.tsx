@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Cake, Sparkles, Tag, Users } from "lucide-react";
+import { Cake, Sparkles, Users } from "lucide-react";
 import PageBanner from "@/components/page-banner";
+import { ApStamp } from "@/components/brand/marks";
 import ApplyDealButton, { DealList } from "@/components/ordering/apply-deal-button";
 import StoreSelect from "@/components/store-select";
 import { getDeals, dealTerms, dealValue } from "@/lib/deals";
@@ -44,7 +45,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           {/* The deals this customer hasn't used up yet. */}
           <DealList
-            className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"
+            className="grid gap-5 lg:grid-cols-2"
             empty={
               <p className="rounded-2xl bg-white p-10 text-center text-stone-500 ring-1 ring-stone-200">
                 No deals are running right now. Join PaninoPoints and every order still earns toward free food.
@@ -58,9 +59,9 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
                 singleUse: deal.single_use,
                 node: (
                   <li key={deal.id} className="relative flex overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
-                    <div className="flex w-32 shrink-0 flex-col items-center justify-center bg-brand p-4 text-center text-white sm:w-36">
-                      <Tag className="size-5 text-gold" aria-hidden />
-                      <p className="mt-2 font-display text-3xl font-extrabold leading-none">{dealValue(deal)}</p>
+                    <div className="relative flex w-32 shrink-0 flex-col items-center justify-center overflow-hidden bg-brand p-4 text-center text-white sm:w-44">
+                      <ApStamp className="absolute -bottom-8 -left-8 size-32 -rotate-12 opacity-10" />
+                      <p className="relative font-display text-[2rem] font-extrabold leading-[1.05] sm:text-[2.6rem]">{dealValue(deal)}</p>
                     </div>
                     <div className="flex flex-1 flex-col border-l-2 border-dashed border-stone-200 p-5">
                       <h2 className="font-display text-xl font-extrabold leading-snug text-ink">{deal.title}</h2>

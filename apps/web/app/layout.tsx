@@ -25,6 +25,10 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/media/og.jpg"] },
 };
 
+// The footer shows the store's address, phone and hours: every page picks up
+// a change within the hour (busier pages sooner, by their own setting).
+export const revalidate = 3600;
+
 export const viewport: Viewport = {
   themeColor: "#a61c14",
 };

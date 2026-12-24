@@ -43,16 +43,23 @@ export default function OrderingProvider({ children }: { children: React.ReactNo
   }, []);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
+  // The note has done its job once the order itself is open -- and it would
+  // sit on top of the Checkout button.
+  const openCart = useCallback(() => {
+    setToast(null);
+    setCartOpen(true);
+  }, []);
+
   const value = useMemo<Ordering>(
     () => ({
       openItem: (itemId, editLineId, reward) => {
         setCartOpen(false);
         setItem({ itemId, editLineId, reward });
       },
-      openCart: () => setCartOpen(true),
+      openCart,
       notify,
     }),
-    [notify]
+    [notify, openCart]
   );
 
   return (
@@ -62,8 +69,9 @@ export default function OrderingProvider({ children }: { children: React.ReactNo
         <ItemDialog key={`${item.itemId}-${item.editLineId ?? ""}`} itemId={item.itemId} editLineId={item.editLineId} reward={item.reward} onClose={() => setItem(null)} />
       )}
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
-      <MobileOrderBar onOpen={() => setCartOpen(true)} />
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex justify-center px-4 sm:bottom-6">
+      <MobileOrderBar onOpen={openCart} />
+      {/* On phones, above the "View Order" bar. */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[5.75rem] z-[70] flex justify-center px-4 lg:bottom-6">
         {toast && (
           <div
             key={toast.id}

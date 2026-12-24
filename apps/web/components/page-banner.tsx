@@ -23,7 +23,7 @@ export default function PageBanner({
         <RedPhoto src="/media/storefront.jpg" alt="" sizes="66vw" position="50% 8%" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/60 to-ink/10" />
       </div>
-      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14">
+      <div className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-14">
         <nav aria-label="Breadcrumb" className="text-[13px] text-stone-400">
           <Link href="/" className="hover:text-white">
             Home
@@ -31,11 +31,11 @@ export default function PageBanner({
           <span className="mx-2">/</span>
           <span className="text-white">{crumb}</span>
         </nav>
-        <div className="mt-4 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="mt-3 flex flex-col gap-6 md:mt-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             {eyebrow && <p className="text-[13px] font-extrabold font-accent uppercase tracking-[0.18em] text-gold">{eyebrow}</p>}
-            <h1 className="mt-2 font-display text-5xl font-extrabold tracking-tight sm:text-6xl">{title}</h1>
-            {intro && <div className="mt-4 text-lg leading-8 text-stone-300">{intro}</div>}
+            <h1 className="mt-1.5 font-display text-[2.75rem] leading-[1.05] font-extrabold tracking-tight sm:text-6xl">{title}</h1>
+            {intro && <div className="mt-3 text-[16px] leading-7 text-stone-300 sm:mt-4 sm:text-lg sm:leading-8">{intro}</div>}
           </div>
           {children}
         </div>

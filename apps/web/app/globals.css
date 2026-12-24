@@ -79,6 +79,24 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01";
   }
+  /* Buttons give a little under a finger, instead of a grey flash. */
+  a,
+  button,
+  summary,
+  label {
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (hover: none) and (prefers-reduced-motion: no-preference) {
+    button,
+    a[class*="rounded-lg"] {
+      transition-property: color, background-color, border-color, box-shadow, transform, translate, scale, opacity;
+      transition-duration: 150ms;
+    }
+    button:active:not(:disabled),
+    a[class*="rounded-lg"]:active {
+      scale: 0.98;
+    }
+  }
   ::selection {
     background: var(--color-gold);
     color: var(--color-ink);
@@ -88,6 +106,22 @@
 @layer utilities {
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+  /* The shop's checkered deli paper, two squares deep. */
+  .checkers {
+    background: repeating-conic-gradient(var(--color-stamp) 0 25%, var(--color-paper) 0 50%) 0 0 / 1rem 1rem;
+  }
+  /* Sections ease in as they're scrolled to, tied to the scrolling itself
+     (no script). Browsers without it, and anyone who asks for less motion,
+     just see them in place. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal {
+        animation: reveal linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry min(100%, 14rem);
+      }
+    }
   }
   /* A soft paper grain for the dark sections, drawn in CSS (no image). */
   .grain {
@@ -109,6 +143,14 @@
 }
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nav-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes reveal {
+  from { opacity: 0.25; transform: translateY(1.75rem); }
   to { opacity: 1; transform: none; }
 }
 @keyframes pop {

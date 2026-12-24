@@ -73,6 +73,20 @@ export function DietaryDisclaimer({ className = "" }: { className?: string }) {
   );
 }
 
+// The same note on an item's own page, folded away: there when it's
+// needed, not between the customer and their choices.
+export function AllergyNote({ className = "" }: { className?: string }) {
+  return (
+    <details className={`group text-[13px] text-stone-600 ${className}`}>
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 py-0.5 font-semibold underline decoration-stone-300 underline-offset-4 hover:decoration-stone-500 [&::-webkit-details-marker]:hidden">
+        <Info className="size-3.5 shrink-0" aria-hidden />
+        Allergies? Read this first
+      </summary>
+      <p className="mt-1.5 leading-5 text-stone-500">{DIETARY_DISCLAIMER}</p>
+    </details>
+  );
+}
+
 // The menu's filter buttons: Vegetarian, Gluten-free, Spicy.
 export function DietaryFilterButton({ tag, on, count, onToggle }: { tag: BadgeTag; on: boolean; count: number; onToggle: () => void }) {
   const color = BADGE_STYLE[tag].color;
@@ -93,7 +107,7 @@ export function DietaryFilterButton({ tag, on, count, onToggle }: { tag: BadgeTa
         <BadgeIcon tag={tag} className="size-3" />
       </span>
       {DIETARY_LABELS[tag]}
-      <span className={`tabular-nums ${on ? "text-white/80" : "text-stone-400"}`}>{count}</span>
+      <span className={`tabular-nums ${on ? "text-white/90" : "text-stone-500"}`}>{count}</span>
     </button>
   );
 }

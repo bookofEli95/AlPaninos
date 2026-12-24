@@ -508,24 +508,42 @@ export default function Checkout({
       </div>
       )}
 
-      <label className="block">
-        <span className={labelClass}>{c.mode === "delivery" ? "Delivered from" : "Pick up at"}</span>
-        <select value={c.storeId ?? ""} onChange={(e) => chooseStore(e.target.value)} className={inputClass}>
-          {stores.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-              {s.address ? ` · ${s.address}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-stone-500">
-        <span className="inline-flex items-center gap-1">
-          <MapPin className="size-3.5" aria-hidden />
-          {store.address}
-        </span>
-        <StoreStatus storeId={store.id} hours={store.hours} />
-      </p>
+      {stores.length > 1 ? (
+        <>
+          <label className="block">
+            <span className={labelClass}>{c.mode === "delivery" ? "Delivered from" : "Pick up at"}</span>
+            <select value={c.storeId ?? ""} onChange={(e) => chooseStore(e.target.value)} className={inputClass}>
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.address ? ` · ${s.address}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-stone-500">
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="size-3.5" aria-hidden />
+              {store.address}
+            </span>
+            <StoreStatus storeId={store.id} hours={store.hours} />
+          </p>
+        </>
+      ) : (
+        <div className="flex items-start gap-3 rounded-xl bg-cream/70 p-4 ring-1 ring-stone-200">
+          <MapPin className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+          <div>
+            <p className="text-[15px] font-bold text-ink">
+              {c.mode === "delivery" ? "From " : ""}
+              {store.name}
+            </p>
+            {store.address && <p className="text-[14px] text-stone-600">{store.address}</p>}
+            <div className="mt-1">
+              <StoreStatus storeId={store.id} hours={store.hours} />
+            </div>
+          </div>
+        </div>
+      )}
       {pendingStore && (
         <div className="mt-4 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
           <p className="text-[14px] text-amber-950">
@@ -596,7 +614,7 @@ export default function Checkout({
           <label htmlFor="guest-email" className={cateringForm ? "sr-only" : labelClass}>
             {cateringForm ? "Email address" : "Email"}
           </label>
-          <div className="mt-1.5 flex gap-2">
+          <div className="mt-1.5 flex flex-col gap-2 min-[430px]:flex-row">
             <input
               id="guest-email"
               type="email"
@@ -620,7 +638,7 @@ export default function Checkout({
                 type="button"
                 onClick={sendCode}
                 disabled={emailBusy || !email.trim()}
-                className="shrink-0 rounded-lg bg-ink px-4 text-[14px] font-extrabold uppercase tracking-wide text-white hover:bg-black disabled:opacity-40"
+                className="shrink-0 rounded-lg bg-ink px-4 py-3 text-[14px] font-extrabold uppercase tracking-wide text-white hover:bg-black disabled:opacity-40"
               >
                 {emailBusy && !codeSent ? <Loader2 className="size-4 animate-spin" aria-label="Sending" /> : codeSent ? "Resend" : "Send Code"}
               </button>
@@ -948,8 +966,8 @@ export default function Checkout({
                 placeLabel === readyLabel ? "bg-brand hover:bg-brand-dark" : "bg-stone-500 hover:bg-stone-600"
               }`}
             >
-              <span className="flex items-center gap-2 text-[15px] font-extrabold uppercase tracking-wide">
-                {placing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
+              <span className="flex items-center gap-2 text-left text-[15px] font-extrabold uppercase leading-snug tracking-wide">
+                {placing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Lock className="size-4 shrink-0" aria-hidden />}
                 {placing ? (usingCard ? "Processing payment" : "Placing your order") : placeLabel}
               </span>
               <span className="text-[16px] font-extrabold tabular-nums">{money(grandTotal)}</span>
@@ -1160,8 +1178,21 @@ export default function Checkout({
         Keep browsing
       </Link>
       <h1 className="mt-3 font-display text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">Checkout</h1>
+      {/* Phones: the order and its total sit at the bottom, so say them up here too. */}
+      {c.lines.length > 0 && (
+        <a href="#order-summary" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-[15px] ring-1 ring-stone-200 lg:hidden">
+          <span className="flex items-center gap-2 font-bold text-ink">
+            <ShoppingBag className="size-4 text-brand" aria-hidden />
+            {totals.itemCount} {totals.itemCount === 1 ? "item" : "items"}
+          </span>
+          <span className="flex items-center gap-3">
+            <strong className="tabular-nums text-ink">{money(grandTotal)}</strong>
+            <span className="text-[13px] font-bold text-brand">See order</span>
+          </span>
+        </a>
+      )}
 
-      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-5">
           {lead && (
             <Section n={++n} title={lead.title} id={lead.id}>
@@ -1191,10 +1222,13 @@ export default function Checkout({
             </Section>
           )}
 
-          {/* Updates */}
-          <Section n={++n} title="Order updates" id="updates">
-            {updatesBlock}
-          </Section>
+          {/* Updates: only when there's a choice. With email alone (texting
+              switched off, lib/launch.ts), the email box already says so. */}
+          {LAUNCH.textUpdates && (
+            <Section n={++n} title="Order updates" id="updates">
+              {updatesBlock}
+            </Section>
+          )}
 
           {/* Deals */}
           <Section n={++n} title="Deals and codes">

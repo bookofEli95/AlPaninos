@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Car, Store } from "lucide-react";
+import { ArrowRight, Car, MapPin, Store } from "lucide-react";
 import { cart, useCart } from "@/lib/cart";
 import { LAUNCH } from "@/lib/launch";
 import { addressLookupOn } from "@/lib/places";
@@ -82,23 +82,33 @@ export default function OrderStart({ stores }: { stores: StoreOption[] }) {
       </div>
 
       <div className="space-y-3 p-5">
-        <label className="block">
-          <span className="text-xs font-bold uppercase tracking-wide text-stone-500">
-            {mode === "pickup" ? "Pick up from" : "Deliver from"}
-          </span>
-          <select
-            value={storeId}
-            onChange={(e) => setStoreId(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] font-semibold outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
-          >
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-                {s.address ? ` · ${s.address.split(",")[0]}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+        {stores.length === 1 ? (
+          <p className="flex items-start gap-2.5">
+            <MapPin className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+            <span>
+              <span className="block text-[16px] font-bold leading-snug text-ink">{stores[0].name}</span>
+              {stores[0].address && <span className="block text-[14px] text-stone-500">{stores[0].address}</span>}
+            </span>
+          </p>
+        ) : (
+          <label className="block">
+            <span className="text-xs font-bold uppercase tracking-wide text-stone-500">
+              {mode === "pickup" ? "Pick up from" : "Deliver from"}
+            </span>
+            <select
+              value={storeId}
+              onChange={(e) => setStoreId(e.target.value)}
+              className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-[15px] font-semibold outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
+            >
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.address ? ` · ${s.address.split(",")[0]}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {mode === "delivery" && (
           <div>

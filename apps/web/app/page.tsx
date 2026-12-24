@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MapPin, Phone, UtensilsCrossed } from "lucide-react";
+import { preload } from "react-dom";
+import { ArrowRight, MapPin, Phone } from "lucide-react";
 import OrderableCard from "@/components/ordering/orderable-card";
 import ApplyDealButton, { DealList } from "@/components/ordering/apply-deal-button";
 import type { PromoRow } from "@/lib/ordering/promo";
@@ -18,6 +19,8 @@ import SpecialHours from "@/components/special-hours";
 import { weekSummary } from "@/lib/hours";
 import { REWARD_TIERS } from "@/lib/ordering/points";
 import { photoSrc } from "@/lib/photos";
+import { isQuickAdd } from "@/lib/ordering/quick-add";
+import { ApStamp } from "@/components/brand/marks";
 
 // Rebuilt at most every 5 minutes, so menu, price and deal changes show up
 // on their own. (Open/closed is worked out live in the browser.)
@@ -34,17 +37,23 @@ export default async function HomePage() {
   const quickStart = ordering.length === 1 && !LAUNCH.delivery ? ordering[0] : null;
   const store = pickStore(ordering);
   const [menu, popular, deals] = store
-    ? await Promise.all([getMenu(store.id), getPopular(store.id, 8), getDeals(store.id)])
+    ? await Promise.all([getMenu(store.id), getPopular(store.id, 16), getDeals(store.id)])
     : [{ categories: [], items: [] }, { items: [], isReal: false }, [] as Deal[]];
 
   const sections = everydayMenu(menu);
   const itemsById = new Map(menu.items.map((i) => [i.id, i]));
-  const favourites = popular.items.slice(0, 4).map((p) => ({ ...p, description: itemsById.get(p.id)?.description ?? null }));
+  // The food: a pop is in half the orders, but nobody comes for the pop.
+  const quickAdds = new Set(sections.filter((s) => isQuickAdd(s.category.name)).map((s) => s.category.id));
+  const favourites = popular.items.filter((p) => !quickAdds.has(itemsById.get(p.id)?.category_id ?? "")).slice(0, 4).map((p) => ({ ...p, description: itemsById.get(p.id)?.description ?? null }));
   const categoryByName = new Map(sections.map((s) => [s.category.name.trim().toLowerCase(), s.category]));
   const menuHref = (categoryName?: string | null) => {
     const category = categoryName ? categoryByName.get(categoryName.trim().toLowerCase()) : null;
     return `/menu${store ? `?store=${store.id}` : ""}${category ? `#${category.id}` : ""}`;
   };
+
+  // The hero's first frame: the biggest thing on the page, so it's asked for
+  // first.
+  preload("/media/hero-sandwich.jpg", { as: "image", fetchPriority: "high" });
 
   return (
     <>
@@ -145,11 +154,15 @@ export default async function HomePage() {
         <section className="bg-white py-16 md:py-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <SectionHeading eyebrow="Our menu" title="What are you craving?" action={{ href: menuHref(), label: "View full menu" }} />
-            <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-6">
+            {/* Phones: one row to slide through. Bigger: they all fit on a line. */}
+            <div
+              className="reveal -mx-4 mt-8 grid snap-x snap-mandatory scroll-px-4 auto-cols-[40%] grid-flow-col gap-x-4 gap-y-7 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-[repeat(var(--tiles),minmax(0,1fr))] [&::-webkit-scrollbar]:hidden"
+              style={{ "--tiles": Math.min(8, Math.max(4, sections.length)) } as React.CSSProperties}
+            >
               {sections.map(({ category, items }, index) => {
                 const photo = photoSrc(category.image_url ?? items.find((i) => i.image_url)?.image_url);
                 return (
-                  <Link key={category.id} href={`/menu${store ? `?store=${store.id}` : ""}#${category.id}`} prefetch className="group block">
+                  <Link key={category.id} href={`/menu${store ? `?store=${store.id}` : ""}#${category.id}`} prefetch className="group block snap-start">
                     <div className="relative aspect-square overflow-hidden rounded-xl bg-cream-deep">
                       {photo ? (
                         <Image
@@ -161,7 +174,7 @@ export default async function HomePage() {
                         />
                       ) : (
                         <div aria-hidden className={`absolute inset-0 ${TILE_COLOURS[index % TILE_COLOURS.length]}`}>
-                          <UtensilsCrossed className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 text-white/25" strokeWidth={1.5} />
+                          <ApStamp className="absolute left-1/2 top-1/2 size-3/5 -translate-x-1/2 -translate-y-1/2 -rotate-6 text-paper/25" />
                         </div>
                       )}
                     </div>
@@ -186,12 +199,12 @@ export default async function HomePage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <SectionHeading
               eyebrow={popular.isReal ? "Popular right now" : "Our signatures"}
-              title="The ones everyone orders"
+              title={popular.isReal ? "Most wanted" : "The usual suspects"}
               action={{ href: menuHref(), label: "See the full menu" }}
             />
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+            <div className="reveal mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
               {favourites.map((item, i) => (
-                <OrderableCard key={item.id} item={item} badge={i === 0 && popular.isReal ? "#1 this month" : null} />
+                <OrderableCard key={item.id} item={item} badge={popular.isReal ? (i === 0 ? "#1 most wanted" : `#${i + 1}`) : null} />
               ))}
             </div>
           </div>
@@ -200,7 +213,7 @@ export default async function HomePage() {
 
       {/* ---- Catering --------------------------------------------------- */}
       <section id="catering" className="grain scroll-mt-24 bg-brand py-16 text-white md:py-24">
-        <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:items-center">
+        <div className="reveal mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:items-center">
           <div>
             <p className="text-[13px] font-extrabold font-accent uppercase tracking-[0.18em] text-gold">Catering</p>
             <h2 className="mt-3 font-display text-4xl font-extrabold leading-[1.02] tracking-tight sm:text-[3.4rem]">
@@ -243,7 +256,7 @@ export default async function HomePage() {
       {/* ---- PaninoPoints ------------------------------------------------ */}
       <section id="rewards" className="scroll-mt-24 bg-cream-deep py-16 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-end">
+          <div className="reveal grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-end">
             <div>
               <p className="text-[13px] font-extrabold font-accent uppercase tracking-[0.18em] text-brand">PaninoPoints</p>
               <h2 className="mt-3 font-display text-4xl font-extrabold leading-[1.02] tracking-tight text-ink sm:text-[3.4rem]">
@@ -287,7 +300,7 @@ export default async function HomePage() {
         <section id="locations" className="scroll-mt-24 bg-white py-16 md:py-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <SectionHeading eyebrow="Locations" title="Find your Al Panino's" action={{ href: "/locations", label: "Hours & directions" }} />
-            <div className="mt-8 grid gap-5 md:grid-cols-2">
+            <div className="reveal mt-8 grid gap-5 md:grid-cols-2">
               {stores.map((s) =>
                 isComingSoon(s) ? (
                   <article key={s.id} className="flex flex-col items-center justify-center gap-4 rounded-xl p-6 text-center ring-1 ring-stone-200 sm:p-7">
@@ -465,11 +478,11 @@ function PromoTile({ tone, eyebrow, value, title, text, terms, href, cta, deal }
   const t = TONES[tone];
   return (
     <article className={`relative flex min-h-[250px] flex-col overflow-hidden rounded-xl p-6 sm:p-7 ${t.box}`}>
-      <UtensilsCrossed aria-hidden className="absolute -bottom-8 -right-8 size-44 -rotate-12 opacity-[0.07]" strokeWidth={1.25} />
+      <ApStamp className="absolute -bottom-10 -right-10 size-48 -rotate-12 opacity-[0.09]" />
       <p className={`text-[12px] font-extrabold font-accent uppercase tracking-[0.16em] ${t.eyebrow}`}>{eyebrow}</p>
       <p className={`mt-2 font-display text-[2.6rem] font-extrabold leading-none tracking-tight ${t.value}`}>{value}</p>
       <h3 className="mt-3 text-lg font-bold">{title}</h3>
-      {!!text && <p className={`mt-1 line-clamp-2 text-[15px] leading-6 ${t.text}`}>{text}</p>}
+      {!!text && <p className={`mt-1 line-clamp-3 text-[15px] leading-6 ${t.text}`}>{text}</p>}
       {terms.length > 0 && <p className={`mt-2 text-[12.5px] font-semibold ${t.text}`}>{terms.join(" · ")}</p>}
       <div className="flex-1" />
       {deal ? (

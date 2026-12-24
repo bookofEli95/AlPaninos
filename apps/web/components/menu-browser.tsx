@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import OrderableCard from "./ordering/orderable-card";
 import OrderPanel from "./ordering/order-panel";
@@ -26,6 +26,7 @@ type Section = { category: { id: string; name: string }; items: Item[] };
 export default function MenuBrowser({ sections, storeName, mode }: { sections: Section[]; storeName: string; mode: "pickup" | "delivery" }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(sections[0]?.category.id ?? "");
+  const bar = useRef<HTMLElement>(null);
   // Vegetarian / Gluten-free / Spicy: only items with every one chosen.
   const [filters, setFilters] = useState<BadgeTag[]>([]);
   const toggleFilter = (tag: BadgeTag) => setFilters((f) => (f.includes(tag) ? f.filter((t) => t !== tag) : [...f, tag]));
@@ -86,24 +87,52 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
     };
   }, []);
 
-  // The section nearest the top of the screen is the active one.
+  // The section being looked at: the last one whose heading has passed under
+  // the category bar -- worked out from where they are, so it's right
+  // scrolling up as well as down, and after jumping back to the top.
   useEffect(() => {
-    const headings = shown.map((s) => document.getElementById(s.category.id)).filter(Boolean) as HTMLElement[];
-    if (headings.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      { rootMargin: "-140px 0px -60% 0px" }
-    );
-    headings.forEach((h) => observer.observe(h));
-    return () => observer.disconnect();
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = (bar.current?.getBoundingClientRect().bottom ?? 0) + 96;
+      let current = shown[0]?.category.id ?? "";
+      for (const s of shown) {
+        const top = document.getElementById(s.category.id)?.getBoundingClientRect().top;
+        if (top != null && top <= line) current = s.category.id;
+      }
+      // The very end of the menu can be too short for its heading to get there.
+      const end = document.getElementById("menu-items")?.getBoundingClientRect().bottom;
+      if (end != null && end <= window.innerHeight && shown.length) current = shown[shown.length - 1].category.id;
+      setActive(current);
+    };
+    const onScroll = () => (frame ||= requestAnimationFrame(update));
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, [shown]);
+
+  // On a phone the category bar is wider than the screen: it follows along,
+  // so the one being looked at is always in it.
+  useEffect(() => {
+    const list = bar.current?.querySelector("ul");
+    const link = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !link || list.scrollWidth <= list.clientWidth) return;
+    const box = list.getBoundingClientRect();
+    const at = link.getBoundingClientRect();
+    list.scrollTo({
+      left: list.scrollLeft + at.left - box.left - (box.width - at.width) / 2,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, [active]);
 
   return (
     <>
-      <nav aria-label="Menu categories" className="sticky top-[var(--header-height)] z-30 border-b border-stone-200 bg-white/95 backdrop-blur-md">
+      <nav ref={bar} aria-label="Menu categories" className="sticky top-[var(--header-height)] z-30 border-b border-stone-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-stretch gap-4 px-4 sm:px-6">
           <ul className="flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {shown.map(({ category }) => {
@@ -112,7 +141,8 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
                 <li key={category.id} className="flex shrink-0">
                   <a
                     href={`#${category.id}`}
-                    className={`flex items-center border-b-[3px] px-3 py-4 text-[13.5px] font-extrabold uppercase tracking-[0.06em] transition-colors ${
+                    aria-current={on ? "true" : undefined}
+                    className={`flex items-center border-b-[3px] px-3 py-3.5 text-[13.5px] font-extrabold uppercase tracking-[0.06em] transition-colors ${
                       on ? "border-brand text-brand" : "border-transparent text-stone-600 hover:text-ink"
                     }`}
                   >
@@ -148,7 +178,7 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
       <div className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:grid lg:grid-cols-[1fr_320px] lg:gap-10">
         <div>
           {/* Phones: search under the category bar */}
-          <label className="relative mt-5 block md:hidden">
+          <label className="relative mt-4 block md:hidden">
             <span className="sr-only">Search the menu</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" aria-hidden />
             <input
@@ -161,13 +191,14 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
 
           {/* Filters: Vegetarian, Gluten-free, Spicy */}
           {BADGE_TAGS.some((t) => counts[t] > 0) && (
-            <div className="mt-4 md:mt-6">
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter the menu">
+            <div className="mt-3 md:mt-6">
+              {/* Phones: one line that slides, rather than two rows before the food. */}
+              <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filter the menu">
                 {BADGE_TAGS.filter((t) => counts[t] > 0).map((tag) => (
                   <DietaryFilterButton key={tag} tag={tag} on={filters.includes(tag)} count={counts[tag]} onToggle={() => toggleFilter(tag)} />
                 ))}
                 {filters.length > 0 && (
-                  <button type="button" onClick={() => setFilters([])} className="px-1.5 text-[13px] font-bold text-brand underline underline-offset-2 hover:text-brand-dark">
+                  <button type="button" onClick={() => setFilters([])} className="shrink-0 px-1.5 text-[13px] font-bold text-brand underline underline-offset-2 hover:text-brand-dark">
                     Clear filters
                   </button>
                 )}
@@ -186,8 +217,12 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
             </p>
           )}
 
-          <div id="menu-items" className="scroll-mt-32 space-y-14 pt-8">
-            {shown.map(({ category, items }, sectionIndex) => (
+          <div id="menu-items" className="scroll-mt-32 space-y-12 pt-6 md:space-y-14 md:pt-8">
+            {shown.map(({ category, items }, sectionIndex) => {
+              // Drinks and sauces: slim rows, straight into the order, no pop-up.
+              const quick = isQuickAdd(category.name);
+              const row = quick ? (items.some((i) => i.image_url) ? "photo" : "plain") : undefined;
+              return (
               <section key={category.id} aria-labelledby={`${category.id}-title`}>
                 <div id={category.id} className="flex scroll-mt-14 items-baseline justify-between gap-3 border-b border-stone-200 pb-3">
                   <h2 id={`${category.id}-title`} className="font-display text-[1.9rem] font-extrabold tracking-tight text-ink">
@@ -197,7 +232,7 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
                     {items.length} {items.length === 1 ? "item" : "items"}
                   </span>
                 </div>
-                <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
+                <div className={quick ? "mt-5 grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3" : "mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:mt-6 md:grid-cols-3"}>
                   {items.map((item, i) => (
                     // The first row is on screen when the page opens: its photos load first.
                     <OrderableCard
@@ -205,13 +240,14 @@ export default function MenuBrowser({ sections, storeName, mode }: { sections: S
                       item={item}
                       priority={sectionIndex === 0 && i < 3}
                       sizes="(min-width: 1280px) 280px, (min-width: 768px) 30vw, 50vw"
-                      // Drinks and sauces: straight into the order, no pop-up.
-                      quickAdd={isQuickAdd(category.name) ? { category, store: { id: item.location_id, name: storeName } } : undefined}
+                      row={row}
+                      quickAdd={quick ? { category, store: { id: item.location_id, name: storeName } } : undefined}
                     />
                   ))}
                 </div>
               </section>
-            ))}
+              );
+            })}
           </div>
         </div>
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Car, Flame, MapPin, Store, Users } from "lucide-react";
 import MenuBrowser from "@/components/menu-browser";
 import StoreStatus from "@/components/store-status";
+import ReadyNow from "@/components/ready-now";
 import StoreSelect from "@/components/store-select";
 import StoreSync from "@/components/ordering/store-sync";
 import DeliveryAddressBar from "@/components/ordering/delivery-address-bar";
@@ -46,7 +47,7 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
       )}
       {/* ---- Page banner: what you're ordering, and from where ---------- */}
       <section className="bg-ink text-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-12">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-10">
           <nav aria-label="Breadcrumb" className="text-[13px] text-stone-400">
             <Link href="/" className="hover:text-white">
               Home
@@ -54,33 +55,36 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
             <span className="mx-2">/</span>
             <span className="text-white">Menu</span>
           </nav>
-          <div className="mt-4 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mt-2.5 flex flex-col gap-6 md:mt-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="font-display text-5xl font-extrabold tracking-tight sm:text-6xl">Menu</h1>
+              <h1 className="font-display text-[2.6rem] font-extrabold leading-none tracking-tight sm:text-6xl">Menu</h1>
               {store && (
-                <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-stone-300">
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-stone-300">
                   <span className="inline-flex items-center gap-1.5">
                     <MapPin className="size-4 text-gold" aria-hidden />
                     {store.name}
                     {store.address ? `, ${store.address.split(",")[0]}` : ""}
                   </span>
-                  <StoreStatus storeId={store.id} hours={store.hours} tone="dark" />
-                </p>
+                  {/* Open now, and how soon it's ready. */}
+                  {mode === "pickup" ? <ReadyNow storeId={store.id} hours={store.hours} /> : <StoreStatus storeId={store.id} hours={store.hours} tone="dark" />}
+                </div>
               )}
             </div>
 
-            {/* Pickup or delivery, and the store -- as a website order bar */}
+            {/* Pickup or delivery, and the store, when there's a choice of either
+                (lib/launch.ts). */}
+            {(LAUNCH.delivery || stores.length > 1) && (
             <div className="grid gap-3 sm:grid-cols-2 lg:w-[34rem]">
+              {LAUNCH.delivery && (
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">Order type</p>
-                <div className={`mt-1.5 grid overflow-hidden rounded-lg ring-1 ring-white/20 ${LAUNCH.delivery ? "grid-cols-2" : "grid-cols-1"}`}>
+                <div className="mt-1.5 grid grid-cols-2 overflow-hidden rounded-lg ring-1 ring-white/20">
                   {(
                     [
                       { key: "pickup", label: "Pickup", Icon: Store },
                       { key: "delivery", label: "Delivery", Icon: Car },
                     ] as const
                   )
-                    .filter(({ key }) => key === "pickup" || LAUNCH.delivery)
                     .map(({ key, label, Icon }) => {
                     const on = mode === key;
                     return (
@@ -99,6 +103,7 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
                   })}
                 </div>
               </div>
+              )}
               {store && stores.length > 1 && (
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">Store</p>
@@ -108,6 +113,7 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
                 </div>
               )}
             </div>
+            )}
           </div>
           {mode === "delivery" && <DeliveryAddressBar />}
         </div>

@@ -95,9 +95,9 @@ export default function RewardsPage() {
             </div>
           </section>
 
-          <section aria-labelledby="faq" className="max-w-3xl">
+          <section aria-labelledby="faq" className="grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_2fr]">
             <h2 id="faq" className="font-display text-3xl font-extrabold tracking-tight text-ink">Questions</h2>
-            <div className="mt-6 divide-y divide-stone-200 rounded-2xl bg-white ring-1 ring-stone-200">
+            <div className="divide-y divide-stone-200 rounded-2xl bg-white ring-1 ring-stone-200">
               {FAQ.map(({ q, a }) => (
                 <details key={q} className="group p-5">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold text-ink [&::-webkit-details-marker]:hidden">
