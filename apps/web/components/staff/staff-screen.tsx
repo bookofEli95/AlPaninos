@@ -36,6 +36,8 @@ type Order = {
   payment_method?: string | null;
   payment_status?: string | null;
   card_summary?: string | null;
+  // Its order in the store's Clover; empty once it's been taken off.
+  clover_order_id?: string | null;
   promo_code: string | null;
   is_catering: boolean;
   catering_company: string | null;
@@ -68,6 +70,9 @@ function PayBadge({ order }: { order: Order }) {
   );
 }
 type StoreRow = { id: string; name: string };
+
+// How a cancelled order ended up in Clover, for the note staff see.
+type CancelNote = { order: Order; tone: "busy" | "good" | "act"; text: string; retry?: boolean };
 
 // Everything on the order (so new details like payments show up as soon as
 // the database has them), with its items.
@@ -265,11 +270,11 @@ function OrderCard({
           </div>
           <div className="shrink-0 text-right">
             <p className={`text-[12px] font-bold uppercase tracking-wide ${fresh ? "text-white/80" : "text-stone-500"}`}>{order.requested_ready_at ? "Wanted" : "Due"}</p>
-            <p className={`font-display text-xl font-extrabold tabular-nums ${late ? "text-red-600" : ""}`}>
+            <p className={`font-display text-xl font-extrabold tabular-nums ${late ? (fresh ? "text-gold" : "text-red-600") : ""}`}>
               {later ? formatDayAndTime(dueAt).replace(/^at /, "") : clockTime(dueAt.toISOString())}
             </p>
             {!later && order.status !== "completed" && order.status !== "cancelled" && (
-              <p className={`text-[12px] font-bold ${late ? "text-red-600" : fresh ? "text-white/85" : "text-stone-500"}`}>{minsToDue >= 0 ? `in ${minsToDue} min` : `${-minsToDue} min late`}</p>
+              <p className={`text-[12px] font-bold ${late ? (fresh ? "text-gold" : "text-red-600") : fresh ? "text-white/85" : "text-stone-500"}`}>{minsToDue >= 0 ? `in ${minsToDue} min` : `${-minsToDue} min late`}</p>
             )}
           </div>
         </header>
@@ -340,8 +345,8 @@ function OrderCard({
             {confirmCancel ? (
               <div className="flex flex-wrap items-center gap-2">
                 <p className="flex-1 text-[14px] font-semibold text-ink">
-                  Cancel this order? The customer will be told.
-                  {order.payment_status === "paid" && <span className="mt-1 block text-red-700">It was paid by card online: refund it in Clover.</span>}
+                  Cancel this order? {order.payment_status === "paid" ? "The customer will be told." : "The customer will be told, and it comes off Clover."}
+                  {order.payment_status === "paid" && <span className="mt-1 block text-red-700">It was paid by card online: you&apos;ll need to refund it in Clover.</span>}
                 </p>
                 <button type="button" onClick={() => setConfirmCancel(false)} className="rounded-lg px-4 py-3 text-[14px] font-bold ring-1 ring-stone-300">
                   Keep It
@@ -446,6 +451,7 @@ function Board({ userEmail }: { userEmail: string }) {
   const [showDone, setShowDone] = useState(false);
   const [printing, setPrinting] = useState<Order | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [cancelNote, setCancelNote] = useState<CancelNote | null>(null);
 
   useEffect(() => {
     supabase
@@ -548,6 +554,24 @@ function Board({ userEmail }: { userEmail: string }) {
     acknowledge(order.id);
     const { error } = await supabase.from("orders").update({ status }).eq("id", order.id);
     if (error) setProblem(`Couldn't update ${order.customer_name ?? "the order"}: ${error.message}`);
+    else if (status === "cancelled") void takeOffClover(order);
+    await load();
+  };
+  // Cancelling takes the order off Clover (functions/send-order-notification).
+  // Asked for from here too, so staff see how it went and what's left to do.
+  const takeOffClover = async (order: Order) => {
+    const who = `${order.customer_name || "Guest"} ${shortId(order.id)}`;
+    const say = (tone: CancelNote["tone"], text: string, retry = false) => setCancelNote({ order, tone, text, retry });
+    say("busy", `${who} is cancelled. Taking it off Clover…`);
+    const { data, error } = await supabase.functions.invoke("send-order-notification", { body: { type: "CLOVER_CANCEL", record: { id: order.id } } });
+    const state = error ? "failed" : (data as { state?: string } | null)?.state;
+    const amount = money(orderGrandTotal(order));
+    if (state === "removed") say("good", `${who} is cancelled and off Clover.`);
+    else if (state === "none") say("good", `${who} is cancelled.`);
+    else if (state === "paid" && order.payment_status === "charging") say("act", `${who} is cancelled. Check in Clover whether the card was charged, and refund it if it was.`);
+    else if (state === "paid") say("act", `${who} is cancelled, but it was already paid. Refund ${amount} in Clover: the customer isn't refunded automatically.`);
+    else if (state === "marked") say("act", `${who} is cancelled. Clover wouldn't let us delete it, so it's marked CANCELLED there. Delete it in Clover's Orders.`, true);
+    else say("act", `${who} is cancelled here, but it may still be open in Clover. Try again, or delete it in Clover's Orders.`, true);
     await load();
   };
   const confirmCatering = async (order: Order) => {
@@ -555,6 +579,13 @@ function Board({ userEmail }: { userEmail: string }) {
     if (error) setProblem(error.message);
     await load();
   };
+
+  // "Off Clover" clears itself; anything still to do stays until it's closed.
+  useEffect(() => {
+    if (cancelNote?.tone !== "good") return;
+    const t = setTimeout(() => setCancelNote(null), 8000);
+    return () => clearTimeout(t);
+  }, [cancelNote]);
 
   useEffect(() => {
     if (!printing) return;
@@ -608,49 +639,75 @@ function Board({ userEmail }: { userEmail: string }) {
   return (
     <>
       <div className="min-h-dvh bg-cream-deep print:hidden">
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-ink px-4 py-3 text-white">
-          <p className="font-display text-xl font-extrabold">{storeName ?? "Store"}</p>
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold ${online ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/30 text-red-200"}`}>
-            {online ? <Wifi className="size-3.5" aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}
-            {online ? `Live${lastSync ? ` · ${clockTime(new Date(lastSync).toISOString())}` : ""}` : "Can't reach orders, check the Wi-Fi"}
-          </span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <StoreControls key={`hours-${storeId}`} storeId={storeId} />
-            <SoldOutButton key={storeId} storeId={storeId} />
-            <button
-              type="button"
-              onClick={() => {
-                unlockSound();
-                setSoundOn((v) => !v);
-              }}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold ring-1 ring-white/25 hover:bg-white/10"
-            >
-              {soundOn ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
-              {soundOn ? "Sound on" : "Sound off"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                writeKey("alpaninos-staff-store", "");
-                setStoreId(null);
-                setLoaded(false);
-                setOrders([]);
-              }}
-              className="rounded-lg px-3 py-2 text-[13px] font-bold ring-1 ring-white/25 hover:bg-white/10"
-            >
-              Switch store
-            </button>
-            <button type="button" onClick={() => browserSupabase().auth.signOut()} className="rounded-lg p-2 ring-1 ring-white/25 hover:bg-white/10" aria-label={`Sign out ${userEmail}`}>
-              <LogOut className="size-4" />
-            </button>
+        {/* The bar and any note under it stay in view however far down the
+            orders someone is. */}
+        <div className="sticky top-0 z-10">
+          <div className="flex flex-wrap items-center gap-3 bg-ink px-4 py-3 text-white">
+            <p className="font-display text-xl font-extrabold">{storeName ?? "Store"}</p>
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold ${online ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/30 text-red-200"}`}>
+              {online ? <Wifi className="size-3.5" aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}
+              {online ? `Live${lastSync ? ` · ${clockTime(new Date(lastSync).toISOString())}` : ""}` : "Can't reach orders, check the Wi-Fi"}
+            </span>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <StoreControls key={`hours-${storeId}`} storeId={storeId} />
+              <SoldOutButton key={storeId} storeId={storeId} />
+              <button
+                type="button"
+                onClick={() => {
+                  unlockSound();
+                  setSoundOn((v) => !v);
+                }}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold ring-1 ring-white/25 hover:bg-white/10"
+              >
+                {soundOn ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
+                {soundOn ? "Sound on" : "Sound off"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  writeKey("alpaninos-staff-store", "");
+                  setStoreId(null);
+                  setLoaded(false);
+                  setOrders([]);
+                }}
+                className="rounded-lg px-3 py-2 text-[13px] font-bold ring-1 ring-white/25 hover:bg-white/10"
+              >
+                Switch store
+              </button>
+              <button type="button" onClick={() => browserSupabase().auth.signOut()} className="rounded-lg p-2 ring-1 ring-white/25 hover:bg-white/10" aria-label={`Sign out ${userEmail}`}>
+                <LogOut className="size-4" />
+              </button>
+            </div>
           </div>
-        </div>
 
-        {problem && (
-          <p className="mx-4 mt-3 rounded-lg bg-red-100 px-4 py-3 text-[15px] font-semibold text-red-900" role="alert">
-            {problem}
-          </p>
-        )}
+          {problem && (
+            <p className="mx-4 mt-3 rounded-lg bg-red-100 px-4 py-3 text-[15px] shadow-lg font-semibold text-red-900" role="alert">
+              {problem}
+            </p>
+          )}
+
+          {cancelNote && (
+            <div
+              role={cancelNote.tone === "act" ? "alert" : "status"}
+              className={`mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-4 py-3 text-[15px] font-semibold shadow-lg ${
+                cancelNote.tone === "act" ? "bg-red-100 text-red-900" : cancelNote.tone === "good" ? "bg-emerald-100 text-emerald-900" : "bg-stone-200 text-ink"
+              }`}
+            >
+              {cancelNote.tone === "busy" && <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden />}
+              <p className="min-w-0 flex-1 basis-60">{cancelNote.text}</p>
+              {cancelNote.retry && (
+                <button type="button" onClick={() => takeOffClover(cancelNote.order)} className="rounded-lg bg-red-700 px-4 py-2.5 text-[14px] font-extrabold text-white hover:bg-red-800">
+                  Try Again
+                </button>
+              )}
+              {cancelNote.tone !== "busy" && (
+                <button type="button" onClick={() => setCancelNote(null)} className="rounded-lg p-2.5 hover:bg-black/10" aria-label="Close this note">
+                  <X className="size-5" aria-hidden />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {!loaded ? (
           <div className="flex h-[60vh] items-center justify-center">
@@ -722,6 +779,13 @@ function Board({ userEmail }: { userEmail: string }) {
                     <span className={`font-bold ${o.status === "cancelled" ? "text-red-700" : "text-emerald-700"}`}>
                       {o.status === "cancelled" ? "Cancelled" : "Done"} · {money(orderGrandTotal(o))}
                     </span>
+                    {/* Cancelled, but not off Clover yet. */}
+                    {o.status === "cancelled" && o.clover_order_id && o.payment_status === "paid" && <span className="text-[13px] font-semibold text-red-700">Paid: refund it in Clover</span>}
+                    {o.status === "cancelled" && o.clover_order_id && o.payment_status !== "paid" && o.payment_status !== "refunded" && (
+                      <button type="button" onClick={() => takeOffClover(o)} className="rounded-lg px-2.5 py-1.5 text-[13px] font-bold text-red-700 ring-1 ring-red-300 hover:bg-red-50">
+                        Take Off Clover
+                      </button>
+                    )}
                     <EmailCopyButton order={o} compact />
                   </li>
                 ))}

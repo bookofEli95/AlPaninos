@@ -7,7 +7,10 @@
 // backup to the store screen -- sent once (orders.store_emailed_at) -- and
 // the order goes into the store's Clover POS (store_clover; see
 // _shared/clover-orders.ts), unless the card payment already put it there.
-// An unpaid order cancelled on the store screen comes back off Clover.
+// An order cancelled on the store screen comes back off Clover, or is marked
+// CANCELLED there when it was paid. The store screen also asks for that
+// itself ({ type: 'CLOVER_CANCEL' }), so staff see how it went and can try
+// again; that never messages the customer.
 // functions/order-watch calls it again (retry) for an order whose email or
 // Clover order didn't go through.
 //
@@ -49,6 +52,10 @@ const money = (value: unknown) => `$${Number(value ?? 0).toFixed(2)}`;
 const orderNumber = (order: any) => `AP-${String(order.id).slice(0, 8).toUpperCase()}`;
 // The number on the store screen.
 const storeNumber = (order: any) => `#${String(order.id).slice(0, 8).toUpperCase()}`;
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
 const SITE_URL = Deno.env.get('SITE_URL') ?? 'https://alpaninos.com';
 
 // The SMTP account the emails go out through (SMTP_* secrets), or null
@@ -287,11 +294,19 @@ function emailHtml(order: any, heading: string, lines: string[]): string {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
     const payload = await req.json().catch(() => null);
     const orderId = payload?.record?.id;
     if (typeof orderId !== 'string') {
       return new Response('Missing order id', { status: 400 });
+    }
+
+    // ---- The store screen: is this cancelled order off Clover? --------------
+    // (Does nothing to an order that isn't cancelled.)
+    if (payload.type === 'CLOVER_CANCEL') {
+      const clover = await removeFromClover(orderId).catch((e) => (console.error('Clover:', e), { state: 'failed', reason: 'error' }));
+      return new Response(JSON.stringify(clover), { status: 200, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
 
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -327,7 +342,7 @@ Deno.serve(async (req) => {
 
     const results: Record<string, unknown> = {};
 
-    // ---- Cancelled: off the Clover POS, if it wasn't paid -------------------
+    // ---- Cancelled: off the Clover POS (marked there, if it was paid) -------
     if (order.status === 'cancelled') {
       results.clover = await removeFromClover(order.id).catch((e) => (console.error('Clover:', e), 'failed'));
     } else if (order.status !== 'completed' && !order.clover_order_id) {

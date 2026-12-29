@@ -315,6 +315,9 @@ export async function sendToClover(orderId: string, { print = true, retry = fals
     return 'failed';
   }
   await saveCloverOrder(order.id, id);
+  // Cancelled on the store screen while it was on its way here.
+  const now = await db(`orders?id=eq.${order.id}&select=status`).catch(() => null);
+  if (now?.[0]?.status === 'cancelled') return `cancelled meanwhile: ${(await removeFromClover(order.id)).state}`;
   const result: string[] = ['sent'];
   if (order.payment_status === 'paid') {
     result.push(`payment ${await recordOnlinePayment(store, id, order).catch((e) => (console.error('Clover payment record:', e), 'not recorded'))}`);
@@ -327,16 +330,78 @@ export async function sendToClover(orderId: string, { print = true, retry = fals
   return result.join(', ');
 }
 
-// Take an unpaid order back off Clover (cancelled on the store screen).
-export async function removeFromClover(orderId: string): Promise<string> {
+// What became of a cancelled order in Clover:
+//   removed -- it's gone from Clover (or was never there)
+//   paid    -- it has a payment (or may have: a card payment that was never
+//              confirmed), so it stays, marked CANCELLED, to refund
+//   marked  -- Clover won't let it be deleted: it's marked CANCELLED, and
+//              someone deletes it there
+//   failed  -- Clover couldn't be reached: try again
+//   none    -- nothing to do (the store isn't on Clover, or it's not cancelled)
+export type CloverCancel = { state: 'removed' | 'paid' | 'marked' | 'failed' | 'none'; reason?: string };
+
+const statusOf = (e: unknown) => (e as { status?: number })?.status;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Take a cancelled order off Clover. Safe to ask any number of times, and
+// twice at once (the database's webhook and the store screen both do).
+export async function removeFromClover(orderId: string): Promise<CloverCancel> {
   const order = await loadOrder(orderId);
-  if (!order?.clover_order_id) return 'not in Clover';
-  if (order.payment_status === 'paid') return 'paid: refund it in Clover';
+  if (order?.status !== 'cancelled') return { state: 'none' };
   const store = await cloverStore(order.location_id);
-  if (!store) return 'store not on Clover';
-  const paid = await cloverOrderPayment(store, order.clover_order_id).catch(() => null);
-  if (paid?.paid) return 'paid in Clover: left as is';
-  await deleteCloverOrder(store, order.clover_order_id);
-  await saveCloverOrder(order.id, null);
-  return 'removed';
+  if (!store) return { state: 'none' };
+  const unsure = order.payment_status === 'charging';
+  const paidOnline = order.payment_status === 'paid' || unsure;
+
+  let id: string;
+  let title: string;
+  let note: string;
+  let paid: boolean;
+  try {
+    // Without an id it may still be there: made, but the answer was lost.
+    const found = order.clover_order_id ?? (await findCloverOrder(store, order));
+    if (!found) return { state: 'removed' };
+    id = String(found);
+    const o = await clover(store, 'GET', `/orders/${id}?expand=payments`);
+    title = String(o?.title ?? '');
+    note = String(o?.note ?? '');
+    paid = paidOnline || o?.paymentState === 'PAID' || (o?.payments?.elements ?? []).some((p: any) => p.result === 'SUCCESS');
+  } catch (e) {
+    if (statusOf(e) === 404) {
+      if (order.clover_order_id && !paidOnline) await saveCloverOrder(order.id, null);
+      return { state: paidOnline ? 'paid' : 'removed' };
+    }
+    console.error('Clover cancel, reading the order:', e);
+    return { state: 'failed', reason: `read ${statusOf(e) ?? 'no answer'}` };
+  }
+
+  // Marked first, so wherever the order still shows -- it was paid, Clover
+  // won't delete it, or a register hasn't caught up yet -- it says so.
+  let marked = title.startsWith('CANCELLED');
+  if (!marked) {
+    const label = !paid ? 'CANCELLED' : unsure ? 'CANCELLED, CHECK PAYMENT' : 'CANCELLED, REFUND';
+    marked = await clover(store, 'POST', `/orders/${id}`, {
+      title: `${label} - ${title || `Web ${orderNumber(order)}`}`.slice(0, 127),
+      note: `*** ${label}. DON'T MAKE IT. ***\n${note}`.slice(0, 2000),
+    }).then(() => true, (e) => (console.error('Clover cancel, marking the order:', e), false));
+  }
+  if (paid) return { state: 'paid', ...(marked ? {} : { reason: 'not marked' }) };
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await deleteCloverOrder(store, id);
+      break;
+    } catch (e) {
+      const status = statusOf(e);
+      if (status === 404) break; // already gone
+      console.error(`Clover cancel, deleting the order (try ${attempt}):`, e);
+      // Turned down (the key isn't allowed to, or this order can't be):
+      // asking again won't help. Anything else is worth another try.
+      const refused = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
+      if (refused || attempt === 3) return { state: refused && marked ? 'marked' : 'failed', reason: `delete ${status ?? 'no answer'}` };
+      await pause(attempt * 700);
+    }
+  }
+  if (order.clover_order_id) await saveCloverOrder(order.id, null);
+  return { state: 'removed' };
 }
